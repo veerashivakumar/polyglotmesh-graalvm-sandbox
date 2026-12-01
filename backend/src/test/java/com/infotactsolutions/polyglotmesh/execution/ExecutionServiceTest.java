@@ -2,6 +2,7 @@ package com.infotactsolutions.polyglotmesh.execution;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.*;
 
 import com.infotactsolutions.polyglotmesh.runtime.PolyglotRuntimeService;
 import org.junit.jupiter.api.AfterEach;
@@ -74,5 +75,24 @@ class ExecutionServiceTest {
         assertThatThrownBy(() -> isolatedService.execute("javascript", "1 + 1"))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Isolated execution worker is unavailable");
+    }
+
+    @Test void storesGuestExecutionResultsIncludingGuestErrorsBeforeReturning() {
+        var history = mock(ExecutionHistoryService.class);
+        var response = new ExecutionResponse("saved-id", "javascript", ExecutionResponse.Status.ERROR, "partial", "guest failure", 4);
+        ExecutionProvider scriptedProvider = code -> response;
+        var persisted = new ExecutionService(scriptedProvider, runtime, history);
+        assertThat(persisted.execute("javascript", "throw new Error('guest failure')")).isEqualTo(response);
+        verify(history).save(response, "throw new Error('guest failure')");
+    }
+
+    @Test void reportsPersistenceFailureInsteadOfReturningUnsavedExecutionSuccess() {
+        var history = mock(ExecutionHistoryService.class);
+        doThrow(new ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "storage unavailable"))
+                .when(history).save(any(), anyString());
+        ExecutionProvider scriptedProvider = code -> new ExecutionResponse("unsaved", "javascript", ExecutionResponse.Status.SUCCESS, "1", null, 1);
+        var persisted = new ExecutionService(scriptedProvider, runtime, history);
+        assertThatThrownBy(() -> persisted.execute("javascript", "1"))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("storage unavailable");
     }
 }

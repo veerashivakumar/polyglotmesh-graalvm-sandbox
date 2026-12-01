@@ -38,6 +38,10 @@
             <artifactId>spring-boot-starter-webflux</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-mongodb</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.graalvm.polyglot</groupId>
             <artifactId>polyglot</artifactId>
         </dependency>
@@ -76,6 +80,7 @@
                 <configuration>
                     <systemPropertyVariables>
                         <polyglot.engine.userResourceCache>${project.build.directory}/graal-cache</polyglot.engine.userResourceCache>
+                        <net.bytebuddy.experimental>true</net.bytebuddy.experimental>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>

@@ -4,6 +4,7 @@ import com.infotactsolutions.polyglotmesh.runtime.LanguageCapability;
 import com.infotactsolutions.polyglotmesh.runtime.PolyglotRuntimeService;
 import com.infotactsolutions.polyglotmesh.runtime.RuntimeCapabilities;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -12,10 +13,19 @@ public class ExecutionService {
     static final int MAX_OUTPUT_BYTES = 16_384;
     private final ExecutionProvider provider;
     private final PolyglotRuntimeService runtimeService;
+    private final ExecutionHistoryService history;
 
-    public ExecutionService(ExecutionProvider provider, PolyglotRuntimeService runtimeService) {
+    @Autowired
+    public ExecutionService(ExecutionProvider provider, PolyglotRuntimeService runtimeService, ExecutionHistoryService history) {
         this.provider = provider;
         this.runtimeService = runtimeService;
+        this.history = history;
+    }
+
+    ExecutionService(ExecutionProvider provider, PolyglotRuntimeService runtimeService) {
+        this.provider = provider;
+        this.runtimeService = runtimeService;
+        this.history = null;
     }
 
     public ExecutionResponse execute(String language, String code) {
@@ -25,6 +35,8 @@ public class ExecutionService {
         if (provider.inProcess() && (runtimeService.capabilities().status() != RuntimeCapabilities.RuntimeStatus.INITIALIZED
                 || runtimeService.capabilities().languages().stream().noneMatch(item -> item.id().equals("js") && item.status() == LanguageCapability.Status.AVAILABLE)))
             throw new ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "JavaScript runtime is unavailable.");
-        return provider.execute(code);
+        var response = provider.execute(code);
+        if (history != null) history.save(response, code);
+        return response;
     }
 }

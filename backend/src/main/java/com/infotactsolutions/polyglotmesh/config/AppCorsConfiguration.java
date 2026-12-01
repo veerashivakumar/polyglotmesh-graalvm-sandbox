@@ -26,6 +26,7 @@ public class AppCorsConfiguration {
         configuration.addAllowedOrigin(allowedOrigin.trim());
         configuration.addAllowedMethod(HttpMethod.GET);
         configuration.addAllowedMethod(HttpMethod.POST);
+        configuration.addAllowedMethod(HttpMethod.DELETE);
         configuration.addAllowedMethod(HttpMethod.OPTIONS);
         configuration.addAllowedHeader(HttpHeaders.ACCEPT);
         configuration.addAllowedHeader(HttpHeaders.CONTENT_TYPE);

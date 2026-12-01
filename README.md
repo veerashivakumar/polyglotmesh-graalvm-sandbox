@@ -38,7 +38,7 @@ From `frontend/`, run `npm ci` and `npm run dev`. Copy `.env.example` to `.env.l
 
 ## API
 
-`GET /api/health` checks HTTP application reachability. `GET /api/runtime/capabilities` reports runtime initialization and detected guest languages. See [docs/api.md](docs/api.md).
+`GET /api/health` checks HTTP application reachability. `GET /api/runtime/capabilities` reports runtime initialization and detected guest languages. Execution history is saved to MongoDB; see [docs/api.md](docs/api.md).
 
 ## Checks
 
@@ -48,6 +48,8 @@ The current Java 25 and GraalVM 24.1.2 compatibility findings, including the pro
 
 Runtime capability detection remains separate from execution. Only JavaScript is currently executable; Python and Ruby are reported as unavailable until their implementations are installed and initialized.
 
+Start local MongoDB with `Copy-Item .env.example .env`, replace `MONGO_ROOT_PASSWORD` in `.env` with a local password, then run `docker compose up -d mongodb` from the repository root. In the backend PowerShell terminal, set `$env:MONGODB_URI='mongodb://polyglotmesh:<your-password>@localhost:27017/polyglotmesh?authSource=admin'` before starting Spring Boot. Stop MongoDB with `docker compose down` (add `-v` only when you intend to delete its data volume). The backend defaults to `mongodb://localhost:27017/polyglotmesh` for a separately configured unauthenticated local MongoDB. `MONGODB_URI` controls the connection; `MONGODB_IMAGE`, `MONGO_PORT`, `MONGO_ROOT_USERNAME`, and `MONGO_ROOT_PASSWORD` configure the Compose service. Do not submit credentials or other secrets in source; submitted source code, outputs, and error details are retained in execution history until individual records are deleted.
+
 Docker execution requires a running Docker daemon and the `polyglotmesh-js-worker:day5` image. See [docs/architecture.md](docs/architecture.md) for the worker build command, restrictions, and verification limits. Set `EXECUTION_PROVIDER=in-process` only for explicit local development; this mode has no OS process isolation.
 
-The Runtime Hub displays live backend capabilities. The isolation window describes configured worker controls and distinguishes Docker execution from in-process contexts. Benchmark figures and MongoDB connectivity are not implemented; their windows report that status without showing synthetic results. The IDE executes JavaScript through the real API and keeps session-only history.
+The Runtime Hub displays live backend capabilities. The isolation window describes configured worker controls and distinguishes Docker execution from in-process contexts. Benchmark figures remain unmeasured. The IDE executes JavaScript through the real API and reloads persisted history from MongoDB; the Database Integration window shows a live backend ping result.

@@ -13,7 +13,7 @@ class AppCorsConfigurationTest {
     void allowsDevelopmentOriginPreflightForExecutionPost() {
         var configuration = new AppCorsConfiguration().buildCorsConfiguration(DEV_ORIGIN);
         assertThat(configuration.getAllowedOrigins()).containsExactly(DEV_ORIGIN);
-        assertThat(configuration.getAllowedMethods()).containsExactlyInAnyOrder("GET", "POST", "OPTIONS");
+        assertThat(configuration.getAllowedMethods()).containsExactlyInAnyOrder("GET", "POST", "DELETE", "OPTIONS");
         assertThat(configuration.getAllowedHeaders()).containsExactlyInAnyOrder(HttpHeaders.ACCEPT, HttpHeaders.CONTENT_TYPE);
         assertThat(configuration.checkOrigin(DEV_ORIGIN)).isNotNull();
         assertThat(configuration.checkOrigin("http://evil.example")).isNull();

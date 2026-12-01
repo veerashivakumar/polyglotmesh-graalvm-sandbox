@@ -14,7 +14,13 @@ The Day 5 worker image and real backend-to-worker path were verified on Docker D
 
 The Polyglot API is the Java API used to discover engines and create guest-language contexts. An `Engine` shares runtime infrastructure and language installations; a `Context` is the isolated environment in which a language is initialized or code can execute. Execution contexts are not shared between requests. Host access, host class lookup, filesystem and socket IO, environment access, native access, process creation, guest threads, and polyglot access are disabled. Context output and error streams are captured in a bounded buffer. This configuration reduces access to host resources but is not a production security boundary for hostile code; stronger guarantees require process or container isolation.
 
-The frontend is a React and TypeScript five-window studio matching the supplied light reference: Runtime Hub, Polyglot IDE, Sandbox Isolation, Zero-Copy Audit, and Database Integration. Its centralized API clients own the backend URL, timeout handling, HTTP handling, and response contract checks. The Runtime Hub renders HTTP connection state separately from runtime state and uses live language statuses. The IDE submits JavaScript to the execution API and renders returned output, errors, and measured elapsed time. Python and Ruby remain unavailable. Audit and database windows explicitly report that no benchmark dataset or MongoDB integration exists; they do not present illustrative values as live results.
+The frontend is a React and TypeScript five-window studio matching the supplied light reference: Runtime Hub, Polyglot IDE, Sandbox Isolation, Zero-Copy Audit, and Database Integration. The IDE submits JavaScript to the execution API, then refreshes a paged MongoDB-backed execution history that can reopen source and delete individual records. Submitted source code, output, errors, and execution metadata are stored; users should not submit secrets. If the persistence write fails, the API returns HTTP 503 and does not report the execution as successfully saved. The Database Integration view renders `/api/database/status`, which performs a live MongoDB ping. Python and Ruby remain unavailable; audit measurements remain unavailable.
+
+## MongoDB and execution records
+
+Spring Data MongoDB uses `MONGODB_URI` (default `mongodb://localhost:27017/polyglotmesh`) and 3-second connection / 5-second socket timeouts. The `executions` collection stores execution ID, language, success/error status, UTC completion time, duration, bounded output, guest error, and submitted source (already capped at 20,000 characters). No user credentials or environment variables are copied into a record. Guest execution errors returned by the worker are saved as records too. History GET and DELETE endpoints execute blocking Mongo calls on Reactor's bounded elastic scheduler.
+
+For local development, copy `.env.example` to `.env`, replace its sample password, then run `docker compose up -d mongodb`. A host-run backend must use a host-reachable `MONGODB_URI` with those credentials. `docker compose down` stops the service while retaining the named data volume; `docker compose down -v` deletes stored history. Configure `MONGODB_IMAGE`, `MONGO_PORT`, `MONGO_ROOT_USERNAME`, and `MONGO_ROOT_PASSWORD` through `.env`. Mongo status reports disconnected when a live ping fails. Execution requests cannot claim persistence success during an outage.
 
 ## GraalVM and languages
 
@@ -27,7 +33,8 @@ Only JavaScript is included in the build. Python and Ruby are candidates reporte
 | Variable | Application | Default | Purpose |
 | --- | --- | --- | --- |
 | `SERVER_PORT` | Backend | `8080` | HTTP listen port |
-| `FRONTEND_ORIGIN` | Backend | `http://localhost:5173` | Single allowed browser origin for `/api/**` `GET`, `POST`, and preflight `OPTIONS`. Allowed request headers are `Accept` and `Content-Type`. |
+| `FRONTEND_ORIGIN` | Backend | `http://localhost:5173` | Single allowed browser origin for `/api/**` `GET`, `POST`, `DELETE`, and preflight `OPTIONS`. Allowed request headers are `Accept` and `Content-Type`. |
+| `MONGODB_URI` | Backend | `mongodb://localhost:27017/polyglotmesh` | MongoDB connection URI. |
 | `VITE_API_BASE_URL` | Frontend | `http://localhost:8080` | Backend origin used by the API client |
 
 The frontend reads Vite variables at build time. Never place secrets in `VITE_*` variables because they are included in browser assets.
