@@ -60,7 +60,7 @@ Successful guest evaluation returns HTTP `200`:
 
 Guest syntax and runtime errors return HTTP `200` with `status: ERROR`, captured output, and a short guest error message. Infrastructure and request errors use HTTP error statuses. The elapsed time includes context construction, guest execution, and cleanup; it is not a measure of guest computation alone.
 
-In Docker mode, the response is serialized through worker stdin/stdout and retains the Day 4 response fields. The worker image and configured Docker restrictions are described in `docs/architecture.md`; this repository's current environment could not verify a daemon or run the image.
+In Docker mode, the response is serialized through worker stdin/stdout and retains the Day 4 response fields. The worker image and configured Docker restrictions are described in `docs/architecture.md`. During the 2026-12-02 Day 12 check, the Docker CLI was present but the Docker Engine pipe was unavailable, so no live worker execution was verified; see the [end-to-end runbook](mid-review-demo.md#end-to-end-docker-mongodb-and-history-runbook) for the reproducible checks.
 
 The Studio results inspector displays the response's status, captured output, guest error, language, elapsed time, and execution ID. It distinguishes guest errors from HTTP infrastructure failures and maps worker unavailability, worker startup failure, runtime unavailability, timeout, network failure, and unexpected response shapes to separate user-facing states. Server error bodies are not shown verbatim. Output can be copied when present. The backend saves completed guest results and their submitted source code to MongoDB before returning success; when persistence fails, the request returns HTTP 503 rather than claiming a saved result.
 

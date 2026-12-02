@@ -22,6 +22,8 @@ Spring Data MongoDB uses `MONGODB_URI` (default `mongodb://localhost:27017/polyg
 
 For local development, copy `.env.example` to `.env`, replace its sample password, then run `docker compose up -d mongodb`. A host-run backend must use a host-reachable `MONGODB_URI` with those credentials. `docker compose down` stops the service while retaining the named data volume; `docker compose down -v` deletes stored history. Configure `MONGODB_IMAGE`, `MONGO_PORT`, `MONGO_ROOT_USERNAME`, and `MONGO_ROOT_PASSWORD` through `.env`. Mongo status reports disconnected when a live ping fails. Execution requests cannot claim persistence success during an outage.
 
+The end-to-end runbook and environment-specific verification results are in [mid-review-demo.md](mid-review-demo.md#end-to-end-docker-mongodb-and-history-runbook). On 2026-12-02, automated tests and Compose parsing passed, but the Docker Engine pipe was unavailable, so live MongoDB, worker, and restart persistence checks were not run.
+
 ## GraalVM and languages
 
 The configured toolchain is JDK 25, not a GraalVM distribution. Maven uses `JAVA_HOME`, which must point to a JDK 25 installation. Polyglot API 24.1.2 and the Community JavaScript engine are Maven dependencies; the embedded JS runtime runs on the configured standard JDK. No GraalVM distribution or `gu` installer was detected. The live API check reported engine implementation `Interpreted` and engine version `Development Build`; these are the values returned by the embedded engine on this HotSpot setup, not a GraalVM distribution release number.
