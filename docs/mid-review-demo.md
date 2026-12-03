@@ -149,11 +149,19 @@ Invoke-WebRequest -Method Delete "http://localhost:8080/api/executions/$recordId
 
 The response should be HTTP `204`; a subsequent GET for that ID should return `404`. `docker compose down` stops MongoDB while retaining its named volume. Do not use `docker compose down -v` when preserving records.
 
-### Day 12 environment verification record
+### Day 13 environment verification record
 
-Checked on 2026-12-02. Backend `mvn test` and `mvn verify` each passed all 23 tests under Java 25. Frontend `npm test` passed all 23 tests, `npm run build` passed TypeScript checking and production bundling, and `docker compose config --quiet` passed using temporary placeholder credentials. The frontend build reported a chunk-size advisory.
+Checked on 2026-12-03 on Windows 11 with Java 25.0.1 and Docker Desktop 4.95.0. Docker context `desktop-linux` and its Linux engine responded to `docker version` and `docker info`; Docker Compose configuration validated. The `default` context targets `npipe:////./pipe/docker_engine` and is unavailable, while the active `desktop-linux` context was healthy. WSL reports version 2 with the `docker-desktop` distribution running; the separate Ubuntu distribution is stopped. This accounts for the prior named-pipe error if that context was selected; why the earlier session used it was not established. No Docker Desktop reset, WSL change, or machine-wide change was needed. A local ignored `.env` was created with a random password; no credential was committed or printed.
 
-The Docker CLI and Compose are installed, but the Docker Engine named pipe `//./pipe/docker_engine` was absent. Therefore MongoDB container health, worker build/run, live API execution, persistence, backend restart survival, and live UI history were not verified in this environment. Compose parsing does not establish that containers can start. Run the sequence above on a machine with an available Docker Engine to complete those checks.
+The configured `mongo:8.0` container reached `healthy`. `GET /api/database/status` returned HTTP 200 with `status: CONNECTED`, database `polyglotmesh`, and history persistence enabled. The worker image `polyglotmesh-js-worker:day5` was rebuilt from the current backend classes. Its configured non-root UID is 65534; the worker invocation retains network isolation, a read-only root, dropped capabilities, no-new-privileges, memory/CPU/PID limits, bounded tmpfs mounts, and a 20-second deadline.
+
+A real `POST /api/executions` returned HTTP 200 and `SUCCESS` for `console.log("PolyglotMesh Day 13 integration verified"); console.log(25 + 17);`. Output was `PolyglotMesh Day 13 integration verified` and `42`. The returned ID was `7e3e7fc0-7d61-47df-b089-d6afa9b1baa7`; history list and detail returned HTTP 200 with the source, output, status, duration, and timestamp. Spring Boot was stopped and restarted while MongoDB stayed healthy; the same ID returned HTTP 200 with those fields preserved. The test record was then deleted through the API (HTTP 204), and its subsequent detail request returned HTTP 404.
+
+Backend `mvn test` and `mvn verify` each passed all 23 tests. Frontend `npm test` passed 23 tests in 6 files; `npm run build` passed TypeScript checking and bundling, with the existing large-chunk advisory. The Vite development server returned HTTP 200 for `/`, and the backend CORS preflight from `http://localhost:5173` returned HTTP 200. Frontend behavior is covered by the test suite; an interactive browser session was not run, so visual clicks through refresh/reopen/delete and crystal rendering were not manually observed during this verification.
+
+### Docker Engine troubleshooting
+
+If `docker version` shows only Client and no Server, run `docker context ls` and `docker context show`. On this machine the `default` context targeted `npipe:////./pipe/docker_engine` and was unavailable, while `desktop-linux` targeted Docker Desktop's `dockerDesktopLinuxEngine` pipe and was healthy. Select `desktop-linux` with `docker context use desktop-linux` only when that is the intended installed Linux engine. Check `docker info`, `docker compose version`, Docker Desktop, and `wsl --status` before changing machine configuration. If the engine remains unavailable, stop at offline checks and report that MongoDB, worker execution, and restart survival have not been verified; do not reset Docker Desktop or remove WSL data as a troubleshooting shortcut.
 
 ## GraalVM 25.1 prototype and Python status
 
