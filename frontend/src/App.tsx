@@ -1,6 +1,7 @@
 ﻿import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ApiError, fetchHealth, fetchRuntimeCapabilities, type RuntimeCapabilities } from './api/health';
 import { RuntimeCapabilitiesPanel, type CapabilityViewState } from './RuntimeCapabilitiesPanel';
+import { languageAvailabilityLabel } from './languageAvailability';
 import { StudioCanvas } from './StudioCanvas';
 import { DatabaseIntegration } from './DatabaseIntegration';
 const CrystalCanvas = lazy(() => import('./CrystalCanvas').then((module) => ({ default: module.CrystalCanvas })));
@@ -93,7 +94,7 @@ export default function App() {
         <div className="pm-nav-label">PROJECT WINDOWS (5)</div><nav className="pm-nav" aria-label="Project windows">
           {windows.map((item, i) => <button key={item.key} className={active === item.key ? 'active' : ''} onClick={() => navigate(item.key)}><span className="pm-nav-icon">{item.icon}</span><span>{i + 1}. {item.title}</span></button>)}
         </nav>
-        <section className="pm-rail-status"><div><b>Polyglot Runtime</b><span className={`pm-pill ${runtimeState}`}>{runtimeLabel}</span></div><p>Java host <strong>{capabilities?.hostJavaVersion ?? '--'}</strong></p>{runtimeError && <p className="pm-rail-error">{runtimeError}</p>}{['JavaScript','Python','Ruby'].map((name, i) => {const cap = language(['js','python','ruby'][i]); return <p key={name}>{name}<strong className={cap?.status === 'AVAILABLE' ? 'ok' : ''}>{cap?.status?.replaceAll('_',' ') ?? 'Checking'}</strong></p>})}</section>
+        <section className="pm-rail-status"><div><b>Polyglot Runtime</b><span className={`pm-pill ${runtimeState}`}>{runtimeLabel}</span></div><p>Java host <strong>{capabilities?.hostJavaVersion ?? '--'}</strong></p>{runtimeError && <p className="pm-rail-error">{runtimeError}</p>}{['JavaScript','Python','Ruby'].map((name, i) => {const cap = language(['js','python','ruby'][i]); return <p key={name}>{name}<strong className={cap?.status === 'AVAILABLE' ? 'ok' : ''}>{languageAvailabilityLabel(cap?.status, runtimeState)}</strong></p>})}</section>
       </div>
       <div className="pm-profile"><div className="pm-avatar">VS</div><div><b>Veera Shiva Kumar</b><small>Associate L1 | Java Intern</small></div><footer>INFOTACT SOLUTIONS <strong>ITS/JD/1350</strong></footer></div>
     </aside>

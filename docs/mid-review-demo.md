@@ -62,19 +62,36 @@ npm run dev
 
 Open the Vite URL, usually `http://localhost:5173`. To use another backend, set `VITE_API_BASE_URL` before starting Vite, for example `$env:VITE_API_BASE_URL = 'http://localhost:8080'`.
 
-## Live demonstration
+## Browser demonstration sequence
 
-1. Open the frontend and point out the backend connection indicator.
-2. Show the runtime name/version, host Java version, and per-language capability cards. These are live values from the backend API.
-3. In Studio Canvas, choose **Simple calculation**. Selection loads code only; it does not execute.
-4. Explain that Java hosts the Polyglot API and JavaScript is evaluated as the guest language.
-5. Click **Run Code**. The frontend sends the edited source to `POST /api/executions`.
-6. When Docker is running and the worker image is present, the API starts a one-shot isolated worker. Show the returned status, output, and API-measured duration.
-7. Choose **Execution error** and run it to show a guest error response. The API result has status `ERROR` and includes the worker's error details.
-8. Point to the Docker isolation controls described above. The API may return a worker unavailable response if Docker or the image is unavailable; the UI labels that failure and does not present it as successful execution.
-9. Explain that GraalPy was exercised experimentally in a separate GraalVM 25.1.3 prototype. It is not integrated into production dependencies, the worker image, or the execution API.
+1. Start MongoDB using the [end-to-end runbook](#end-to-end-docker-mongodb-and-history-runbook) and wait for its health check.
+2. Build or confirm the `polyglotmesh-js-worker:day5` image, then start the backend with the same `MONGODB_URI` configured for MongoDB.
+3. Start the frontend from `frontend/` with `npm.cmd run dev` and open the Vite URL, usually `http://localhost:5173`.
+4. Open **Runtime Hub**. Point out the backend indicator and crystal. Runtime name, Java version, and language capabilities are live only when the capability request succeeds.
+5. Navigate to **Polyglot IDE** and enter this harmless browser demo source:
 
-Other selectable examples demonstrate console output, array processing, and JSON transformation. Editing an example and rerunning it is supported.
+   ```javascript
+   console.log("PolyglotMesh Day 14 browser test");
+   console.log(100 + 25);
+   ```
+
+6. Click **Run Code**. The browser sends the source to `POST /api/executions`; the backend uses the configured Docker worker. Show the returned output, status, and API-measured duration. A frontend build or a previous API test is not evidence of this live browser execution.
+7. In **Execution History**, click **Refresh** and confirm the new record appears. Click **Reopen** and confirm the editor receives the saved source.
+8. Delete only the new browser-demo record. Refresh history and confirm that record is gone.
+9. Open **Database Integration**, click **Refresh status**, and show the current `/api/database/status` result.
+10. Briefly explain the configured Docker restrictions on **Sandbox Isolation**. Distinguish the Docker process boundary from the development-only in-process GraalVM context.
+11. Explain on **Zero-Copy Audit** that this project has no measured zero-copy, latency, or memory benchmark results; do not present illustrative values as measurements.
+12. If a live dependency is unavailable, show the UI's unavailable state and report the affected demo steps as unverified. Do not describe earlier API or automated checks as browser verification.
+
+Other selectable examples demonstrate console output, array processing, JSON transformation, and guest errors. Selecting an example loads source without executing it.
+
+## Day 14 browser QA record
+
+On 2026-12-04, Chrome was used against the Vite frontend at desktop 1440 × 900, laptop 1366 × 768, tablet 768 × 1024, and mobile 390 × 844. All five navigation buttons opened their matching content with the correct active state. No horizontal document overflow or blank window was observed at those sizes. The browser loaded the Three.js canvas and obtained a WebGL2 context. Quick dispatch moved typed JavaScript into the IDE editor, and the Run button sent a request to `http://localhost:8080/api/executions`.
+
+The backend and Docker daemon were unavailable during this browser session. The execution request therefore returned the expected connection-failure state with no fabricated output; history refresh retried its API request and showed a fetch error, while Database Integration refresh retried its status request and remained disconnected. Runtime capabilities showed an API error; language badges now settle to “Not reported” after a failed capability request. These unavailable states were observed in Chrome, but successful backend execution, persisted-history refresh/reopen/delete, connected database display, and Docker worker behavior were not verified in this session. The crystal rendered with WebGL2; pointer drag input was exercised with reduced motion enabled, and its canvas disappeared when navigating away. Visual spin boost, pulse appearance, animation smoothness, and GPU resource disposal were not measured manually. Day 13 records separate backend/API and Docker/MongoDB verification, not browser interaction.
+
+The browser console showed failed localhost API requests caused by the unavailable backend. It showed no JavaScript exceptions or React warnings in the observed interactions. The missing favicon request seen on the first pass was fixed with an inline project mark; the follow-up pass had no favicon 404. The original standalone HTML reference file was not present in this checkout, so visual comparison against that source was not possible.
 
 ## End-to-end Docker, MongoDB, and history runbook
 

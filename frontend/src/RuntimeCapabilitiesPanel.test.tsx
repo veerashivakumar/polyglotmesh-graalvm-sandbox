@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { RuntimeCapabilitiesPanel } from './RuntimeCapabilitiesPanel';
+import { languageAvailabilityLabel } from './languageAvailability';
 
 const capabilities = {
   runtimeName: 'GraalVM Community', status: 'INITIALIZED' as const, runtimeVersion: '24.1.2', hostJavaVersion: '21',
@@ -12,6 +13,12 @@ const capabilities = {
 };
 
 describe('RuntimeCapabilitiesPanel', () => {
+  it('does not leave sidebar language states checking after a failed request', () => {
+    expect(languageAvailabilityLabel(undefined, 'checking')).toBe('Checking');
+    expect(languageAvailabilityLabel(undefined, 'failed')).toBe('Not reported');
+    expect(languageAvailabilityLabel('NOT_INSTALLED', 'ready')).toBe('NOT INSTALLED');
+  });
+
   it('renders runtime and per-language states from the API response', () => {
     const html = renderToStaticMarkup(<RuntimeCapabilitiesPanel state="ready" capabilities={capabilities} />);
     expect(html).toContain('Polyglot runtime initialized');
