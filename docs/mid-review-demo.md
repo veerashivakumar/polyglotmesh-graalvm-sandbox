@@ -1,5 +1,35 @@
 # PolyglotMesh mid-review demonstration
 
+## 5–8 minute reviewer walkthrough
+
+### Before the review
+
+Use three PowerShell terminals from the repository root. Confirm Docker Desktop is running and `docker context show` reports the intended context. Load Java 25 in the backend terminal with `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` followed by `. .\scripts\setup-polyglotmesh-env.ps1`. Confirm the local `.env` exists and has a non-placeholder MongoDB password; never print it or commit it. The setup script is session-local and does not modify machine-wide settings.
+
+Start or confirm MongoDB with `docker compose up -d mongodb`, then wait for `docker compose ps` to report `healthy`. Confirm the worker image exists with `docker image inspect polyglotmesh-js-worker:day5`. If it is missing, follow the worker build steps in the runbook below. In the backend terminal, load the same MongoDB URI configured in `.env` without echoing credentials, then run `mvn.cmd spring-boot:run` from `backend/`. Wait for `http://localhost:8080/api/health` to return HTTP 200. In a third terminal, run `npm.cmd run dev` from `frontend/` and open the printed Vite URL, usually `http://localhost:5173`.
+
+Check ports before starting anything. If 27017, 8080, or 5173 is already occupied, verify whether it is the expected MongoDB, backend, or Vite process before starting another copy. Do not stop unrelated processes. The repository deliberately uses separate terminal commands instead of a background launcher that could hide credentials or leave duplicate server processes.
+
+### Walkthrough (about 6 minutes)
+
+1. **Runtime Hub (1 minute):** show the live backend indicator, reported runtime capabilities, and Three.js crystal. Explain that `/api/health` and runtime capabilities are separate checks.
+2. **Polyglot IDE (2 minutes):** use this exact source:
+
+   ```javascript
+   console.log("PolyglotMesh Mid-Review Demo");
+   console.log(25 + 17);
+   ```
+
+   Click **Run Code**. Show the real API response, including `SUCCESS`, output (`PolyglotMesh Mid-Review Demo` and `42`), duration, and execution ID. The browser request should be visible in Developer Tools under Network as `POST http://localhost:8080/api/executions` with HTTP 200. If it fails, show the UI error and report execution as unverified.
+
+3. **Execution History (1 minute):** refresh the IDE history, reopen the new execution to restore the source, and delete only that record. Refresh and confirm that record is gone. For the restart check, create a separate record and retain its ID before restarting the backend.
+4. **Database Integration (30 seconds):** refresh status and show the live MongoDB ping result. A connected label is only valid when the API reports `CONNECTED`.
+5. **Sandbox Isolation (1 minute):** describe the actual one-shot Docker worker controls listed in the window and architecture guide. Point out that `in-process` development mode has no OS process boundary.
+6. **Zero-Copy Audit (30 seconds):** show `NOT MEASURED`; do not present estimates as benchmarks.
+7. **Persistence (1 minute):** stop only Spring Boot with Ctrl+C, leave MongoDB and its volume running, restart Spring Boot with the same URI, and retrieve the retained execution ID from history. Do this with an execution that has not been deleted.
+
+For a plain-language implementation explanation, see [mid-review-technical-guide.md](mid-review-technical-guide.md).
+
 ## Project overview
 
 PolyglotMesh is a Java-hosted polyglot runtime sandbox. The current product demonstrates submitted JavaScript executed by a GraalJS worker. The Spring Boot WebFlux service accepts an execution request and, by default, starts a one-shot Docker worker. The React and Vite frontend recreates the five-window studio reference and uses the service health, runtime capability, and execution APIs.
@@ -193,6 +223,16 @@ Production currently uses the GraalJS 24.1.2 dependency line and a Docker-isolat
 - Runtime capabilities report the API process runtime, not Docker readiness.
 - The live MongoDB and Docker flow requires a running Docker daemon, configured `.env` credentials, and a locally built worker image.
 - The runtime compatibility findings and Python prototype results are specific to the separately documented environment.
+
+## Day 15 verification record (2026-12-06)
+
+On the current Windows 11 workspace, Docker context `desktop-linux` and Docker Engine 29.8.2 were available. The existing MongoDB Compose service reported `healthy`, and the `polyglotmesh-js-worker:day5` image was present. Java 25.0.1 and Maven 3.10.0 were used after loading the repository's environment script with a process-scoped PowerShell execution-policy bypass. The local URI was read from the ignored `.env` without printing its credentials.
+
+The backend started on port 8080. Health returned HTTP 200; runtime capabilities reported `INITIALIZED`, JavaScript `AVAILABLE`, and host Java 25.0.1; database status reported `CONNECTED`. A real Docker-worker execution of the Day 15 source returned HTTP 200 and `SUCCESS`, outputting `PolyglotMesh Mid-Review Demo` and `42`. Its MongoDB history detail included the submitted source and output. The backend was then stopped and restarted while MongoDB remained running; the same execution ID returned the same source and output. That test record was deleted through the API (HTTP 204), and its subsequent detail request returned HTTP 404.
+
+The Vite server returned HTTP 200 at `http://localhost:5173/`. A CORS preflight from `http://localhost:5173` to the execution API returned HTTP 200. Backend `mvn test` and `mvn verify` passed 23 tests; frontend `npm test` passed 24 tests in 6 files, and `npm run build` passed TypeScript checking and bundling. Vite emitted the existing advisory that the Three.js chunk exceeds 500 kB after minification.
+
+No browser automation tool is available in this environment. The HTTP, CORS, runtime, execution, history, and restart checks above are live integration checks, not a claim that Chrome navigation, crystal rendering, or browser-driven history controls were manually exercised in this run. Use the walkthrough above in Chrome to complete those visual steps.
 
 ## Future development roadmap
 
