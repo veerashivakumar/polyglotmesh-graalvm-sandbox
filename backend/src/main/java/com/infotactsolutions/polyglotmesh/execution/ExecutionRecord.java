@@ -15,7 +15,26 @@ public record ExecutionRecord(
         String output,
         String error,
         String sourceCode) {
+    public ExecutionRecord {
+        if (executionId == null || !executionId.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")) {
+            throw new IllegalArgumentException("Execution ID must be a UUID.");
+        }
+        if (!"javascript".equals(language) || status == null || executedAt == null || executionTimeMs < 0) {
+            throw new IllegalArgumentException("Execution history metadata is invalid.");
+        }
+        if (output == null || output.length() > ExecutionService.MAX_OUTPUT_BYTES + 64
+                || (error != null && error.length() > 512)) {
+            throw new IllegalArgumentException("Execution history output exceeds its allowed size.");
+        }
+        if (sourceCode == null || sourceCode.isBlank() || sourceCode.length() > ExecutionService.MAX_SOURCE_CHARS) {
+            throw new IllegalArgumentException("Execution history source is invalid.");
+        }
+    }
+
     static ExecutionRecord from(ExecutionResponse response, String sourceCode) {
+        if (response == null) {
+            throw new IllegalArgumentException("Execution response is required.");
+        }
         return new ExecutionRecord(response.executionId(), response.language(), response.status(), Instant.now(),
                 response.executionTimeMs(), response.output(), response.error(), sourceCode);
     }

@@ -2,33 +2,53 @@ package com.infotactsolutions.polyglotmesh.api;
 
 import java.time.Instant;
 import java.util.Map;
+import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebInputException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
     @ExceptionHandler(ServerWebInputException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public Map<String, Object> handleInvalidRequest(ServerWebInputException exception) {
-        return Map.of("status", 400, "error", "Bad Request", "message", "Request body is missing or invalid.", "timestamp", Instant.now());
+    public ResponseEntity<Map<String, Object>> handleInvalidRequest(ServerWebInputException exception) {
+        if (hasCause(exception, DataBufferLimitException.class)) {
+            return error(HttpStatus.PAYLOAD_TOO_LARGE, "Request body exceeds the allowed size.");
+        }
+        return error(HttpStatus.BAD_REQUEST, "Request body is missing or invalid.");
+    }
+
+    @ExceptionHandler(DataBufferLimitException.class)
+    public ResponseEntity<Map<String, Object>> handleOversizedRequest(DataBufferLimitException exception) {
+        return error(HttpStatus.PAYLOAD_TOO_LARGE, "Request body exceeds the allowed size.");
     }
 
     @ExceptionHandler(ResponseStatusException.class)
-    public org.springframework.http.ResponseEntity<Map<String, Object>> handleRequestException(ResponseStatusException exception) {
+    public ResponseEntity<Map<String, Object>> handleRequestException(ResponseStatusException exception) {
         var status = HttpStatus.valueOf(exception.getStatusCode().value());
-        return org.springframework.http.ResponseEntity.status(status).body(Map.of(
+        return ResponseEntity.status(status).body(Map.of(
                 "status", status.value(), "error", status.getReasonPhrase(),
                 "message", exception.getReason() == null ? "Invalid request." : exception.getReason(),
                 "timestamp", Instant.now()));
     }
 
     @ExceptionHandler(Exception.class)
-    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    public Map<String, Object> handleUnexpectedException(Exception exception) {
-        return Map.of("status", 500, "error", "Internal Server Error", "timestamp", Instant.now());
+    public ResponseEntity<Map<String, Object>> handleUnexpectedException(Exception exception) {
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, "Request could not be completed.");
+    }
+
+    private static ResponseEntity<Map<String, Object>> error(HttpStatus status, String message) {
+        return ResponseEntity.status(status).body(Map.of(
+                "status", status.value(), "error", status.getReasonPhrase(),
+                "message", message, "timestamp", Instant.now()));
+    }
+
+    private static boolean hasCause(Throwable exception, Class<? extends Throwable> causeType) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (causeType.isInstance(cause)) return true;
+        }
+        return false;
     }
 }

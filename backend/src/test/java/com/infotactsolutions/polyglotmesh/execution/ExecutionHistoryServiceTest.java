@@ -14,11 +14,13 @@ import org.springframework.data.domain.Sort;
 import org.springframework.web.server.ResponseStatusException;
 
 class ExecutionHistoryServiceTest {
+    private static final String RECORD_ID = "00000000-0000-0000-0000-000000000001";
+    private static final String MISSING_ID = "00000000-0000-0000-0000-000000000002";
     private final ExecutionRecordRepository repository = mock(ExecutionRecordRepository.class);
     private final ExecutionHistoryService service = new ExecutionHistoryService(repository);
 
     @Test void persistsSourceAndExecutionResult() {
-        var response = new ExecutionResponse("id-1", "javascript", ExecutionResponse.Status.SUCCESS, "42", null, 12);
+        var response = new ExecutionResponse(RECORD_ID, "javascript", ExecutionResponse.Status.SUCCESS, "42", null, 12);
         when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         service.save(response, "console.log(42)");
         var saved = org.mockito.ArgumentCaptor.forClass(ExecutionRecord.class);
@@ -35,7 +37,7 @@ class ExecutionHistoryServiceTest {
     }
 
     @Test void readsSortedPageWithPaginationMetadata() {
-        var record = new ExecutionRecord("id", "javascript", ExecutionResponse.Status.ERROR, Instant.now(), 2, "", "failure", "throw 1");
+        var record = new ExecutionRecord(RECORD_ID, "javascript", ExecutionResponse.Status.ERROR, Instant.now(), 2, "", "failure", "throw 1");
         when(repository.findAll(PageRequest.of(1, 5, Sort.by(Sort.Direction.DESC, "executedAt"))))
                 .thenReturn(new PageImpl<>(List.of(record), PageRequest.of(1, 5), 6));
         var result = service.list(1, 5);
@@ -51,15 +53,32 @@ class ExecutionHistoryServiceTest {
     }
 
     @Test void getsAndDeletesIndividualRecords() {
-        var record = new ExecutionRecord("id", "javascript", ExecutionResponse.Status.SUCCESS, Instant.now(), 3, "ok", null, "1");
-        when(repository.findById("id")).thenReturn(Optional.of(record));
-        when(repository.existsById("id")).thenReturn(true);
-        assertThat(service.get("id")).isEqualTo(record);
-        service.delete("id");
-        verify(repository).deleteById("id");
-        when(repository.findById("missing")).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.get("missing")).isInstanceOf(ResponseStatusException.class).hasMessageContaining("not found");
-        when(repository.existsById("missing")).thenReturn(false);
-        assertThatThrownBy(() -> service.delete("missing")).isInstanceOf(ResponseStatusException.class).hasMessageContaining("not found");
+        var record = new ExecutionRecord(RECORD_ID, "javascript", ExecutionResponse.Status.SUCCESS, Instant.now(), 3, "ok", null, "1");
+        when(repository.findById(RECORD_ID)).thenReturn(Optional.of(record));
+        when(repository.existsById(RECORD_ID)).thenReturn(true);
+        assertThat(service.get(RECORD_ID)).isEqualTo(record);
+        service.delete(RECORD_ID);
+        verify(repository).deleteById(RECORD_ID);
+        when(repository.findById(MISSING_ID)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.get(MISSING_ID)).isInstanceOf(ResponseStatusException.class).hasMessageContaining("not found");
+        when(repository.existsById(MISSING_ID)).thenReturn(false);
+        assertThatThrownBy(() -> service.delete(MISSING_ID)).isInstanceOf(ResponseStatusException.class).hasMessageContaining("not found");
+    }
+
+    @Test void rejectsMalformedIdentifiersAndExcessivePageOffsets() {
+        assertThatThrownBy(() -> service.get("not-a-uuid")).isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Execution ID must be a UUID");
+        assertThatThrownBy(() -> service.delete("")).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.list(ExecutionHistoryService.MAX_PAGE + 1, 20))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("Page must be between");
+        verifyNoInteractions(repository);
+    }
+
+    @Test void rejectsInvalidPersistedRecordFields() {
+        assertThatThrownBy(() -> new ExecutionRecord("not-a-uuid", "javascript", ExecutionResponse.Status.SUCCESS,
+                Instant.now(), 1, "1", null, "1")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ExecutionRecord(RECORD_ID, "javascript", ExecutionResponse.Status.SUCCESS,
+                Instant.now(), 1, "1", null, " ".repeat(ExecutionService.MAX_SOURCE_CHARS + 1)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

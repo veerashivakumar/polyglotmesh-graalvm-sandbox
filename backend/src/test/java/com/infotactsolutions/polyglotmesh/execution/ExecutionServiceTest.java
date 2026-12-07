@@ -37,8 +37,10 @@ class ExecutionServiceTest {
 
     @Test void rejectsBlankOversizedAndUnsupportedRequests() {
         assertThatThrownBy(() -> service.execute("javascript", " ")).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.execute("javascript", null)).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(() -> service.execute("javascript", "x".repeat(ExecutionService.MAX_SOURCE_CHARS + 1)))
                 .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.execute(null, "1")).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(() -> service.execute("python", "print('no')")).isInstanceOf(ResponseStatusException.class);
     }
 
@@ -79,7 +81,7 @@ class ExecutionServiceTest {
 
     @Test void storesGuestExecutionResultsIncludingGuestErrorsBeforeReturning() {
         var history = mock(ExecutionHistoryService.class);
-        var response = new ExecutionResponse("saved-id", "javascript", ExecutionResponse.Status.ERROR, "partial", "guest failure", 4);
+        var response = new ExecutionResponse("00000000-0000-0000-0000-000000000001", "javascript", ExecutionResponse.Status.ERROR, "partial", "guest failure", 4);
         ExecutionProvider scriptedProvider = code -> response;
         var persisted = new ExecutionService(scriptedProvider, runtime, history);
         assertThat(persisted.execute("javascript", "throw new Error('guest failure')")).isEqualTo(response);
@@ -90,7 +92,7 @@ class ExecutionServiceTest {
         var history = mock(ExecutionHistoryService.class);
         doThrow(new ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "storage unavailable"))
                 .when(history).save(any(), anyString());
-        ExecutionProvider scriptedProvider = code -> new ExecutionResponse("unsaved", "javascript", ExecutionResponse.Status.SUCCESS, "1", null, 1);
+        ExecutionProvider scriptedProvider = code -> new ExecutionResponse("00000000-0000-0000-0000-000000000002", "javascript", ExecutionResponse.Status.SUCCESS, "1", null, 1);
         var persisted = new ExecutionService(scriptedProvider, runtime, history);
         assertThatThrownBy(() -> persisted.execute("javascript", "1"))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("storage unavailable");
