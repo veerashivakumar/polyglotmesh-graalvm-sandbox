@@ -33,8 +33,8 @@ The API currently has **no authentication, authorization, per-user history isola
 
 ### Inspected but not dynamically verified in this environment
 
-- The current Docker Engine is unavailable (the Docker Desktop Linux-engine named pipe could not be opened). Therefore this run cannot verify Docker's effective network namespace, seccomp profile, filesystem/mount view, capabilities, resource enforcement, image contents, or daemon-side cleanup.
-- The repository's earlier mid-review runbook records a successful Docker Desktop 29.8.2/WSL2 execution and probes of the worker restrictions. That is historical evidence for that setup, not a fresh verification of the current machine or another Docker daemon.
+- Fresh Day 17 verification reached Docker Engine 29.8.2 and ran 10 live worker containers plus 10 HTTP executions with MongoDB persistence. Container startup and cleanup behavior was observed, but OS-specific network namespaces, seccomp profile enforcement, effective mount layout, and kernel resource accounting were not instrumented directly.
+- The repository's earlier mid-review runbook also records worker restriction probes. Those remain historical evidence for that setup, not a substitute for direct verification on another host or Docker daemon.
 - Host firewall rules, MongoDB network reachability outside this Compose configuration, deployed environment variables, TLS termination, and any external proxy/authentication settings are not observable from this repository.
 
 ### Known implementation limits

@@ -68,6 +68,31 @@ class ContainerExecutionProviderTest {
     }
 
     @Test
+    void rejectsMalformedAndUnexpectedWorkerResponsesAndRequestsCleanup() throws Exception {
+        var malformed = new FakeProcess("not-json".getBytes(java.nio.charset.StandardCharsets.UTF_8), 0, true, false);
+        var malformedRemoved = new ArrayList<String>();
+        var malformedProvider = new ContainerExecutionProvider(new ObjectMapper(), ignored -> malformed,
+                "worker:test", malformedRemoved::add);
+
+        assertThatThrownBy(() -> malformedProvider.execute("1"))
+                .isInstanceOfSatisfying(ResponseStatusException.class, exception ->
+                        assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY));
+        assertThat(malformedRemoved).hasSize(1);
+
+        var wrongLanguage = new ExecutionResponse(EXECUTION_ID, "python",
+                ExecutionResponse.Status.SUCCESS, "", null, 1);
+        var unexpected = new FakeProcess(new ObjectMapper().writeValueAsBytes(wrongLanguage), 0, true, false);
+        var unexpectedRemoved = new ArrayList<String>();
+        var unexpectedProvider = new ContainerExecutionProvider(new ObjectMapper(), ignored -> unexpected,
+                "worker:test", unexpectedRemoved::add);
+
+        assertThatThrownBy(() -> unexpectedProvider.execute("1"))
+                .isInstanceOfSatisfying(ResponseStatusException.class, exception ->
+                        assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY));
+        assertThat(unexpectedRemoved).hasSize(1);
+    }
+
+    @Test
     void acceptsBoundedOutputWhoseJsonEscapingExceedsTheOldResponseLimit() throws Exception {
         var response = new ExecutionResponse(EXECUTION_ID, "javascript", ExecutionResponse.Status.SUCCESS,
                 "\u0000".repeat(12_000), null, 2);

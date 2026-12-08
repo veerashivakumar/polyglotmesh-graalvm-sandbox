@@ -74,13 +74,6 @@ public class ContainerExecutionProvider implements ExecutionProvider {
         }
 
         boolean cleanupRequested = false;
-        CompletableFuture<byte[]> responseFuture = CompletableFuture.supplyAsync(() -> {
-            try {
-                return process.getInputStream().readNBytes(MAX_WORKER_RESPONSE + 1);
-            } catch (IOException exception) {
-                throw new RuntimeException(exception);
-            }
-        });
         CompletableFuture.runAsync(() -> discard(process.getErrorStream()));
         try {
             byte[] input = mapper.writeValueAsBytes(new WorkerRequest(id, "javascript", code));
@@ -95,11 +88,23 @@ public class ContainerExecutionProvider implements ExecutionProvider {
                 throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT,
                         "JavaScript execution exceeded the worker time limit.");
             }
-            byte[] response = responseFuture.get(1, TimeUnit.SECONDS);
+            byte[] response = process.getInputStream().readNBytes(MAX_WORKER_RESPONSE + 1);
             if (process.exitValue() != 0 || response.length > MAX_WORKER_RESPONSE) {
+                if (!cleanupRequested) {
+                    containerRemover.accept(containerName);
+                    cleanupRequested = true;
+                }
                 throw workerFailed();
             }
-            return mapper.readValue(response, ExecutionResponse.class);
+            ExecutionResponse executionResponse = mapper.readValue(response, ExecutionResponse.class);
+            if (!isValidWorkerResponse(executionResponse)) {
+                if (!cleanupRequested) {
+                    containerRemover.accept(containerName);
+                    cleanupRequested = true;
+                }
+                throw workerFailed();
+            }
+            return executionResponse;
         } catch (InterruptedException exception) {
             process.destroyForcibly();
             if (!cleanupRequested) {
@@ -112,18 +117,33 @@ public class ContainerExecutionProvider implements ExecutionProvider {
         } catch (ResponseStatusException exception) {
             throw exception;
         } catch (Exception exception) {
+            if (!cleanupRequested) {
+                containerRemover.accept(containerName);
+                cleanupRequested = true;
+            }
             throw workerFailed();
         } finally {
             if (process.isAlive()) {
                 process.destroyForcibly();
                 if (!cleanupRequested) {
                     containerRemover.accept(containerName);
+                    cleanupRequested = true;
                 }
             }
             closeQuietly(process.getOutputStream());
             closeQuietly(process.getInputStream());
             closeQuietly(process.getErrorStream());
         }
+    }
+
+    private static boolean isValidWorkerResponse(ExecutionResponse response) {
+        return response != null
+                && response.executionId() != null
+                && !response.executionId().isBlank()
+                && "javascript".equals(response.language())
+                && response.status() != null
+                && response.output() != null
+                && response.executionTimeMs() >= 0;
     }
 
     private static void discard(InputStream stream) {
