@@ -32,8 +32,9 @@ class ExecutionHistoryServiceTest {
 
     @Test void doesNotHideMongoWriteFailure() {
         when(repository.save(any())).thenThrow(new IllegalStateException("mongo offline"));
-        assertThatThrownBy(() -> service.save(new ExecutionResponse("id", "javascript", ExecutionResponse.Status.SUCCESS, "1", null, 1), "1"))
-                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("storage is unavailable");
+        assertThatThrownBy(() -> service.save(new ExecutionResponse(RECORD_ID, "javascript", ExecutionResponse.Status.SUCCESS, "1", null, 1), "1"))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("storage is unavailable")
+                .hasCauseInstanceOf(IllegalStateException.class);
     }
 
     @Test void readsSortedPageWithPaginationMetadata() {
@@ -50,6 +51,13 @@ class ExecutionHistoryServiceTest {
         assertThatThrownBy(() -> service.list(-1, 20)).isInstanceOf(ResponseStatusException.class);
         when(repository.findAll(any(PageRequest.class))).thenThrow(new IllegalStateException("mongo offline"));
         assertThatThrownBy(() -> service.list(0, 20)).isInstanceOf(ResponseStatusException.class).hasMessageContaining("storage is unavailable");
+    }
+
+    @Test void mapsIndividualRecordReadFailureToUnavailable() {
+        when(repository.findById(RECORD_ID)).thenThrow(new IllegalStateException("mongo offline"));
+        assertThatThrownBy(() -> service.get(RECORD_ID)).isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("storage is unavailable")
+                .hasCauseInstanceOf(IllegalStateException.class);
     }
 
     @Test void getsAndDeletesIndividualRecords() {

@@ -19,12 +19,12 @@ public class DatabaseStatusController {
         return Mono.fromCallable(() -> {
             try {
                 mongoTemplate.getDb().runCommand(new org.bson.Document("ping", 1));
-                return new DatabaseStatus("CONNECTED", mongoTemplate.getDb().getName(), true, Instant.now(), null);
+                return new DatabaseStatus("CONNECTED", mongoTemplate.getDb().getName(), null, Instant.now(), null);
             } catch (Exception exception) {
                 return new DatabaseStatus("DISCONNECTED", null, false, Instant.now(), "MongoDB could not be reached.");
             }
         }).subscribeOn(Schedulers.boundedElastic());
     }
 
-    public record DatabaseStatus(String status, String database, boolean historyPersistenceEnabled, Instant checkedAt, String error) { }
+    public record DatabaseStatus(String status, String database, Boolean historyPersistenceEnabled, Instant checkedAt, String error) { }
 }

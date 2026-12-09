@@ -78,7 +78,7 @@ Deletes one record and returns HTTP `204`; malformed UUIDs return `400`, absent 
 
 ## `GET /api/database/status`
 
-Runs a MongoDB ping and returns `status: CONNECTED` with the database name only when the ping succeeds; unavailable MongoDB returns `DISCONNECTED` and a generic error. The HTTP endpoint itself remains available to report a disconnected database.
+Runs a MongoDB ping and returns `status: CONNECTED` with the database name only when the ping succeeds; unavailable MongoDB returns `DISCONNECTED` and a generic error. `historyPersistenceEnabled` is `null` when the ping succeeds because a ping does not verify repository reads or writes; it is `false` when MongoDB is unreachable. The HTTP endpoint itself remains available to report a disconnected database. Execution history is only confirmed saved when `POST /api/executions` returns successfully; that endpoint returns HTTP `503` if its repository save fails.
 
 ## Access control
 
