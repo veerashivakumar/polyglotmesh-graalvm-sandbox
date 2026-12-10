@@ -2,7 +2,7 @@
 
 ## Scope and trust boundaries
 
-PolyglotMesh is a controlled local demonstration and development application, not a public code-execution service. JavaScript submitted through the browser or API is untrusted. The browser, backend, Docker daemon/host, worker image, and MongoDB are separate trust zones:
+PolyglotMesh is a controlled local demonstration and development application, not a public code-execution service. JavaScript and Python submitted through the browser or API are untrusted. The browser, backend, Docker daemon/host, worker image, and MongoDB are separate trust zones:
 
 - The React app treats source and execution output as text. It has no embedded credentials.
 - The Spring Boot API validates execution inputs and starts the worker. By default it listens only on `127.0.0.1`; operators can override this with `SERVER_ADDRESS`.
@@ -15,9 +15,10 @@ The API currently has **no authentication, authorization, per-user history isola
 
 - The default execution provider starts one Docker worker per request; Docker startup/worker errors fail as HTTP errors and do not fall back to in-process execution.
 - The worker gets JSON via stdin and returns bounded JSON via stdout. Guest code does not receive application environment variables, host mounts, or a Docker socket.
-- The Docker invocation requests `--network=none`, a read-only root filesystem, all Linux capabilities dropped, `no-new-privileges`, UID/GID `65534`, 128 MiB memory, 0.50 CPU, 32 processes, a 16 MiB noexec/nosuid `/tmp`, and a 32 MiB worker-owned Graal resource-cache tmpfs. Docker's default seccomp profile is not explicitly overridden. No project directory or host filesystem is mounted.
-- The backend bounds source to 20,000 characters, request-body buffering to 64 KiB, worker response data to 128,000 bytes (including JSON escaping), and worker execution to 20 seconds. The worker caps captured guest output at 16 KiB and GraalJS execution at one million statements. History pages are limited to 100 records and page offsets to page 10,000.
-- GraalJS contexts disable host access and class lookup, IO, environment access, native access, process/thread creation, and polyglot access. The explicitly selected `in-process` provider is development-only and does not provide an OS process boundary.
+- The Docker invocation for either runtime requests `--network=none`, a read-only root filesystem, all Linux capabilities dropped, `no-new-privileges`, UID/GID `65534`, 128 MiB memory, 0.50 CPU, 32 processes, and a 16 MiB noexec/nosuid `/tmp`. The JavaScript container also receives a 32 MiB worker-owned Graal resource-cache tmpfs. Docker's default seccomp profile is not explicitly overridden. No project directory, host filesystem, or Docker socket is mounted.
+- The backend bounds source to 20,000 characters, request-body buffering to 64 KiB, worker response data to 128,000 bytes (including JSON escaping), and worker execution to 20 seconds. Both worker adapters cap guest output at 16 KiB. JavaScript additionally uses a one-million statement limit. History pages are limited to 100 records and page offsets to page 10,000.
+- GraalJS contexts disable host access and class lookup, IO, environment access, native access, process/thread creation, and polyglot access. The GraalPy worker uses the standalone runtime, not a Polyglot Context: its guest can inspect files baked into its isolated image, but cannot write to the read-only root or reach host files. Network access is disabled. The `in-process` provider supports JavaScript only and is development-only without an OS process boundary.
+- Python does not have a language-level process-creation prohibition; any child processes remain inside the container and subject to its 32-process limit, UID, capabilities, filesystem, network, CPU, memory, and wall-clock controls.
 - Completed records are validated before persistence. MongoDB connection configuration must be supplied through `MONGODB_URI`; the sample `.env.example` contains placeholders, not production credentials. Mongo client connection/read timeouts are bounded. The Compose MongoDB port is bound to loopback.
 - CORS allows one configured origin and only the methods/headers needed by the app. Internal exception text is omitted from unexpected-error responses; database and worker errors returned to clients use generic messages.
 - A failed history write returns HTTP 503 rather than reporting a saved result. A guest execution may already have run before that persistence error, so clients must not assume a 503 means the guest did not execute and automatic retries are not performed.
@@ -27,23 +28,26 @@ The API currently has **no authentication, authorization, per-user history isola
 
 ### Tested
 
-- Backend unit tests cover request validation, persisted-record bounds/identifiers, history pagination and Mongo failure mapping, error redaction, CORS allow/deny behavior, guest host/IO restrictions, output bounds, and Docker worker timeout/failure/cleanup requests.
-- Frontend tests/build validate the API error handling and UI behavior. The frontend build includes TypeScript checking.
+- Backend tests cover request validation, persisted-record bounds/identifiers, history pagination and Mongo failure mapping, error redaction, CORS allow/deny behavior, JavaScript guest host/IO restrictions, Python output bounds/errors/timeouts and Docker restrictions, worker language protocol, capability probes, and Docker worker timeout/failure/cleanup requests.
+- Frontend tests/build validate JavaScript and Python API response handling, capability display, and UI behavior. The frontend build includes TypeScript checking.
 - `docker-compose.yml` was inspected and its port binding is configured to localhost.
+- Day 19 verification on 2026-12-10 passed all 47 backend Maven tests, including four real Python worker integration tests; the live JavaScript worker check completed 10/10 executions. All 25 frontend tests and the production TypeScript/build check passed. Live API calls against MongoDB confirmed successful JavaScript and Python capability probes and executions, history retrieval for both languages, and HTTP 400 rejection of Ruby and Java source execution. Temporary verification records were deleted.
 
 ### Inspected but not dynamically verified in this environment
 
 - Fresh Day 17 verification reached Docker Engine 29.8.2 and ran 10 live worker containers plus 10 HTTP executions with MongoDB persistence. Container startup and cleanup behavior was observed, but OS-specific network namespaces, seccomp profile enforcement, effective mount layout, and kernel resource accounting were not instrumented directly.
+- Day 19 verification used Docker Desktop 29.8.2 and the local MongoDB container, but did not independently instrument effective kernel-level controls such as network namespace configuration, seccomp behavior, or memory accounting.
 - The repository's earlier mid-review runbook also records worker restriction probes. Those remain historical evidence for that setup, not a substitute for direct verification on another host or Docker daemon.
 - Host firewall rules, MongoDB network reachability outside this Compose configuration, deployed environment variables, TLS termination, and any external proxy/authentication settings are not observable from this repository.
 
 ### Known implementation limits
 
-- The worker image is locally built from `backend/Dockerfile.worker` and defaults to the mutable tag `polyglotmesh-js-worker:day5`. `WORKER_IMAGE` can select an alternate tag or digest, but no image digest is currently enforced and the Temurin base image is referenced by a mutable tag.
+- The JavaScript worker image is built from `backend/Dockerfile.worker` and defaults to the mutable legacy tag `polyglotmesh-js-worker:day5`; `WORKER_IMAGE` can select an alternate tag or digest. The Python image is built from `backend/Dockerfile.python-worker`; its GraalPy Community 25.0.2 base is digest-pinned, but the project-local tag is mutable. JavaScript's Temurin base image is referenced by a mutable tag.
+- Python uses GraalPy Community 25.0.2 (Python 3.12.8) standalone, not the backend's embedded GraalVM Polyglot version. Its worker was verified on the current Docker Desktop setup; this does not establish support for arbitrary third-party Python packages or other Docker engines.
 - Docker cleanup is requested with `docker rm --force` after timeout/interruption; the backend logs when it cannot confirm that request. No software can guarantee daemon-side cleanup while Docker itself is unavailable.
 - Requests are independent executions, not idempotent jobs. A client retry can run the same source again. There is no durable job queue, per-user quota, or concurrency/rate limit.
 - History contains source and output in plaintext in MongoDB. MongoDB authentication, encryption at rest, retention, backups, and access controls depend on operator configuration and are not implemented by the application.
-- The GraalVM context restrictions are defense in depth, not a substitute for OS/container isolation. The Docker host kernel/daemon and worker image remain part of the trusted computing base.
+- GraalVM Context restrictions are defense in depth, not a substitute for OS/container isolation. The Docker host kernel/daemon and both worker images remain part of the trusted computing base. Both guest languages use the same 128 MiB memory, 0.50 CPU, 32-process, and 20-second worker limits.
 
 ## Production hardening required
 

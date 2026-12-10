@@ -30,6 +30,17 @@ class ExecutionHistoryServiceTest {
         assertThat(saved.getValue().executedAt()).isNotNull();
     }
 
+    @Test void persistsPythonExecutionResults() {
+        var response = new ExecutionResponse(RECORD_ID, "python", ExecutionResponse.Status.SUCCESS, "42", null, 8);
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        service.save(response, "print(6 * 7)");
+        var saved = org.mockito.ArgumentCaptor.forClass(ExecutionRecord.class);
+        verify(repository).save(saved.capture());
+        assertThat(saved.getValue().language()).isEqualTo("python");
+        assertThat(saved.getValue().sourceCode()).isEqualTo("print(6 * 7)");
+        assertThat(saved.getValue().output()).isEqualTo("42");
+    }
+
     @Test void doesNotHideMongoWriteFailure() {
         when(repository.save(any())).thenThrow(new IllegalStateException("mongo offline"));
         assertThatThrownBy(() -> service.save(new ExecutionResponse(RECORD_ID, "javascript", ExecutionResponse.Status.SUCCESS, "1", null, 1), "1"))

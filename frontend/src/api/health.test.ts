@@ -30,10 +30,10 @@ describe('fetchHealth', () => {
 
 describe('fetchRuntimeCapabilities', () => {
   const payload = {
-    runtimeName: 'GraalVM Community', status: 'INITIALIZED', runtimeVersion: '24.1.2', hostJavaVersion: '21',
+    runtimeName: 'Interpreted', status: 'INITIALIZED', runtimeVersion: 'Development Build', hostJavaVersion: '25',
     languages: [
       { id: 'js', displayName: 'JavaScript', status: 'AVAILABLE', diagnostic: null },
-      { id: 'python', displayName: 'Python', status: 'NOT_INSTALLED', diagnostic: 'Language is not installed.' },
+      { id: 'python', displayName: 'Python', status: 'AVAILABLE', diagnostic: null },
       { id: 'ruby', displayName: 'Ruby', status: 'NOT_INSTALLED', diagnostic: 'Language is not installed.' },
     ], diagnostic: null,
   };

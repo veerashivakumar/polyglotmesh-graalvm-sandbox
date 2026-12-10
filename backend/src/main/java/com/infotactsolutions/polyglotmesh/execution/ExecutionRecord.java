@@ -19,7 +19,8 @@ public record ExecutionRecord(
         if (executionId == null || !executionId.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")) {
             throw new IllegalArgumentException("Execution ID must be a UUID.");
         }
-        if (!"javascript".equals(language) || status == null || executedAt == null || executionTimeMs < 0) {
+        if ((!"javascript".equals(language) && !"python".equals(language))
+                || status == null || executedAt == null || executionTimeMs < 0) {
             throw new IllegalArgumentException("Execution history metadata is invalid.");
         }
         if (output == null || output.length() > ExecutionService.MAX_OUTPUT_BYTES + 64

@@ -46,9 +46,10 @@ export async function executeCode(request: ExecutionRequest, fetcher: typeof fet
   try { data = await response.json(); } catch { throw new ExecutionApiError('The backend returned an unexpected response.', response.status, 'unexpected-response'); }
   if (!response.ok) {
     const backendMessage = isRecord(data) && typeof data.message === 'string' ? data.message : '';
-    if (response.status === 504) throw new ExecutionApiError('JavaScript execution exceeded the worker time limit.', response.status, 'timeout');
+    const languageName = request.language === 'python' ? 'Python' : 'JavaScript';
+    if (response.status === 504) throw new ExecutionApiError(`${languageName} execution exceeded the worker time limit.`, response.status, 'timeout');
     if (response.status === 503 && backendMessage.toLowerCase().includes('runtime')) {
-      throw new ExecutionApiError('The JavaScript runtime is unavailable.', response.status, 'runtime-unavailable');
+      throw new ExecutionApiError(`The ${languageName} runtime is unavailable.`, response.status, 'runtime-unavailable');
     }
     if (response.status === 503) {
       throw new ExecutionApiError('The isolated execution worker is unavailable. Ensure Docker is running and the worker image is built.', response.status, 'worker-unavailable');
@@ -68,7 +69,7 @@ export async function executeCode(request: ExecutionRequest, fetcher: typeof fet
 
 function isRecord(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object'; }
 function isExecutionResponse(value: unknown): value is ExecutionResponse {
-  return isRecord(value) && typeof value.executionId === 'string' && value.language === 'javascript'
+  return isRecord(value) && typeof value.executionId === 'string' && (value.language === 'javascript' || value.language === 'python')
     && (value.status === 'SUCCESS' || value.status === 'ERROR') && typeof value.output === 'string'
     && (typeof value.error === 'string' || value.error === null) && typeof value.executionTimeMs === 'number';
 }

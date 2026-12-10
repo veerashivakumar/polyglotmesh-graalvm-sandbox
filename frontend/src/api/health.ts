@@ -25,6 +25,7 @@ export interface RuntimeCapabilities {
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '');
 const REQUEST_TIMEOUT_MS = 5000;
+const CAPABILITY_REQUEST_TIMEOUT_MS = 30_000;
 
 export class ApiError extends Error {
   constructor(message: string, public readonly kind: 'unavailable' | 'unexpected') {
@@ -67,7 +68,7 @@ export async function fetchHealth(fetcher: typeof fetch = fetch): Promise<Health
 
 export async function fetchRuntimeCapabilities(fetcher: typeof fetch = fetch): Promise<RuntimeCapabilities> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), CAPABILITY_REQUEST_TIMEOUT_MS);
 
   try {
     let response: Response;

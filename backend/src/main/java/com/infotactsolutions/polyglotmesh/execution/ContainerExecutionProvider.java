@@ -1,9 +1,12 @@
 package com.infotactsolutions.polyglotmesh.execution;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -27,56 +30,69 @@ public class ContainerExecutionProvider implements ExecutionProvider {
     private final Function<String[], Process> launcher;
     private final Consumer<String> containerRemover;
     private final String workerImage;
+    private final String pythonWorkerImage;
 
     @Autowired
     public ContainerExecutionProvider(ObjectMapper mapper,
-                                      @Value("${polyglotmesh.execution.worker-image}") String workerImage) {
-        this(mapper, args -> {
-            try {
-                return new ProcessBuilder(args).start();
-            } catch (IOException exception) {
-                throw new UnavailableException();
-            }
-        }, workerImage, ContainerExecutionProvider::removeContainer);
+                                      @Value("${polyglotmesh.execution.worker-image}") String workerImage,
+                                      @Value("${polyglotmesh.execution.python-worker-image}") String pythonWorkerImage) {
+        this(mapper, ContainerExecutionProvider::launch, workerImage, pythonWorkerImage,
+                ContainerExecutionProvider::removeContainer);
     }
 
     ContainerExecutionProvider(ObjectMapper mapper, Function<String[], Process> launcher) {
-        this(mapper, launcher, "polyglotmesh-js-worker:day5", ContainerExecutionProvider::removeContainer);
+        this(mapper, launcher, "polyglotmesh-js-worker:day5", "polyglotmesh-python-worker:day19",
+                ContainerExecutionProvider::removeContainer);
+    }
+
+    ContainerExecutionProvider(ObjectMapper mapper, String workerImage) {
+        this(mapper, workerImage, "polyglotmesh-python-worker:day19");
     }
 
     ContainerExecutionProvider(ObjectMapper mapper, Function<String[], Process> launcher,
                                String workerImage, Consumer<String> containerRemover) {
-        if (workerImage == null || workerImage.isBlank()) {
-            throw new IllegalArgumentException("The worker image must be configured.");
-        }
+        this(mapper, launcher, workerImage, "polyglotmesh-python-worker:day19", containerRemover);
+    }
+
+    ContainerExecutionProvider(ObjectMapper mapper, Function<String[], Process> launcher,
+                               String workerImage, String pythonWorkerImage, Consumer<String> containerRemover) {
+        if (workerImage == null || workerImage.isBlank() || pythonWorkerImage == null || pythonWorkerImage.isBlank())
+            throw new IllegalArgumentException("Both worker images must be configured.");
         this.mapper = mapper;
         this.launcher = launcher;
         this.workerImage = workerImage;
+        this.pythonWorkerImage = pythonWorkerImage;
         this.containerRemover = containerRemover;
     }
 
     @Override
-    public ExecutionResponse execute(String code) {
+    public ExecutionResponse execute(String language, String code) {
         String id = java.util.UUID.randomUUID().toString();
         String containerName = "polyglotmesh-worker-" + id;
+        boolean python = "python".equals(language);
+        String image = python ? pythonWorkerImage : workerImage;
+        var dockerArguments = new ArrayList<String>();
+        Collections.addAll(dockerArguments, "docker", "run", "--rm", "-i", "--name=" + containerName,
+                "--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+                "--memory=128m", "--cpus=0.50", "--pids-limit=32", "--user=65534:65534",
+                "--tmpfs=/tmp:rw,noexec,nosuid,size=16m");
+        if (!python) {
+            dockerArguments.add("--tmpfs=/graal-cache:rw,exec,nosuid,nodev,size=32m,uid=65534,gid=65534,mode=0700");
+        }
+        dockerArguments.add(image);
         Process process;
         try {
-            process = launcher.apply(new String[] {
-                    "docker", "run", "--rm", "-i", "--name=" + containerName,
-                    "--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
-                    "--memory=128m", "--cpus=0.50", "--pids-limit=32", "--user=65534:65534",
-                    "--tmpfs=/tmp:rw,noexec,nosuid,size=16m",
-                    "--tmpfs=/graal-cache:rw,exec,nosuid,nodev,size=32m,uid=65534,gid=65534,mode=0700",
-                    workerImage
-            });
+            process = launcher.apply(dockerArguments.toArray(String[]::new));
         } catch (UnavailableException exception) {
             throw unavailable();
         }
 
         boolean cleanupRequested = false;
         CompletableFuture.runAsync(() -> discard(process.getErrorStream()));
+        CompletableFuture<byte[]> workerOutput = CompletableFuture.supplyAsync(
+                () -> readResponse(process.getInputStream()));
         try {
-            byte[] input = mapper.writeValueAsBytes(new WorkerRequest(id, "javascript", code));
+            byte[] input = mapper.writeValueAsBytes(new WorkerRequest(id, language, code));
             try (OutputStream workerInput = process.getOutputStream()) {
                 workerInput.write(input);
             }
@@ -86,10 +102,17 @@ public class ContainerExecutionProvider implements ExecutionProvider {
                 containerRemover.accept(containerName);
                 cleanupRequested = true;
                 throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT,
-                        "JavaScript execution exceeded the worker time limit.");
+                        languageName(language) + " execution exceeded the worker time limit.");
             }
-            byte[] response = process.getInputStream().readNBytes(MAX_WORKER_RESPONSE + 1);
-            if (process.exitValue() != 0 || response.length > MAX_WORKER_RESPONSE) {
+            if (process.exitValue() != 0) {
+                if (!cleanupRequested) {
+                    containerRemover.accept(containerName);
+                    cleanupRequested = true;
+                }
+                throw workerFailed();
+            }
+            byte[] response = workerOutput.join();
+            if (response.length > MAX_WORKER_RESPONSE) {
                 if (!cleanupRequested) {
                     containerRemover.accept(containerName);
                     cleanupRequested = true;
@@ -97,7 +120,7 @@ public class ContainerExecutionProvider implements ExecutionProvider {
                 throw workerFailed();
             }
             ExecutionResponse executionResponse = mapper.readValue(response, ExecutionResponse.class);
-            if (!isValidWorkerResponse(executionResponse)) {
+            if (!isValidWorkerResponse(executionResponse, language)) {
                 if (!cleanupRequested) {
                     containerRemover.accept(containerName);
                     cleanupRequested = true;
@@ -136,14 +159,18 @@ public class ContainerExecutionProvider implements ExecutionProvider {
         }
     }
 
-    private static boolean isValidWorkerResponse(ExecutionResponse response) {
+    private static boolean isValidWorkerResponse(ExecutionResponse response, String language) {
         return response != null
                 && response.executionId() != null
                 && !response.executionId().isBlank()
-                && "javascript".equals(response.language())
+                && language.equals(response.language())
                 && response.status() != null
                 && response.output() != null
                 && response.executionTimeMs() >= 0;
+    }
+
+    private static String languageName(String language) {
+        return "python".equals(language) ? "Python" : "JavaScript";
     }
 
     private static void discard(InputStream stream) {
@@ -151,6 +178,22 @@ public class ContainerExecutionProvider implements ExecutionProvider {
             stream.transferTo(OutputStream.nullOutputStream());
         } catch (IOException exception) {
             LOGGER.debug("Could not drain worker launcher diagnostics.");
+        }
+    }
+
+    private static byte[] readResponse(InputStream stream) {
+        try (stream; var response = new ByteArrayOutputStream(MAX_WORKER_RESPONSE)) {
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = stream.read(buffer)) != -1) {
+                int remaining = MAX_WORKER_RESPONSE + 1 - response.size();
+                if (remaining > 0) {
+                    response.write(buffer, 0, Math.min(count, remaining));
+                }
+            }
+            return response.toByteArray();
+        } catch (IOException exception) {
+            throw new IllegalStateException("Could not read the worker response.", exception);
         }
     }
 
@@ -193,6 +236,14 @@ public class ContainerExecutionProvider implements ExecutionProvider {
             LOGGER.warn("Interrupted while requesting cleanup of worker container {}.", name);
         } catch (IOException exception) {
             LOGGER.warn("Could not request cleanup of worker container {}.", name);
+        }
+    }
+
+    private static Process launch(String[] arguments) {
+        try {
+            return new ProcessBuilder(arguments).start();
+        } catch (IOException exception) {
+            throw new UnavailableException();
         }
     }
 

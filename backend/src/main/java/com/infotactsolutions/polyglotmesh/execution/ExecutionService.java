@@ -29,13 +29,16 @@ public class ExecutionService {
     }
 
     public ExecutionResponse execute(String language, String code) {
-        if (!"javascript".equals(language) && !"js".equals(language)) throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Only JavaScript execution is supported.");
+        if (!"javascript".equals(language) && !"js".equals(language) && !"python".equals(language))
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Only JavaScript and Python execution are supported.");
         if (code == null || code.isBlank()) throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Code must not be blank.");
         if (code.length() > MAX_SOURCE_CHARS) throw new ResponseStatusException(org.springframework.http.HttpStatus.PAYLOAD_TOO_LARGE, "Code exceeds the 20000 character limit.");
+        String normalizedLanguage = "js".equals(language) ? "javascript" : language;
+        String runtimeLanguage = "javascript".equals(normalizedLanguage) ? "js" : normalizedLanguage;
         if (provider.inProcess() && (runtimeService.capabilities().status() != RuntimeCapabilities.RuntimeStatus.INITIALIZED
-                || runtimeService.capabilities().languages().stream().noneMatch(item -> item.id().equals("js") && item.status() == LanguageCapability.Status.AVAILABLE)))
-            throw new ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "JavaScript runtime is unavailable.");
-        var response = provider.execute(code);
+                || runtimeService.capabilities().languages().stream().noneMatch(item -> item.id().equals(runtimeLanguage) && item.status() == LanguageCapability.Status.AVAILABLE)))
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, runtimeLanguage + " runtime is unavailable.");
+        var response = provider.execute(normalizedLanguage, code);
         if (history != null) history.save(response, code);
         return response;
     }

@@ -41,7 +41,28 @@ class ExecutionServiceTest {
         assertThatThrownBy(() -> service.execute("javascript", "x".repeat(ExecutionService.MAX_SOURCE_CHARS + 1)))
                 .isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(() -> service.execute(null, "1")).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(() -> service.execute("python", "print('no')")).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.execute("java", "System.out.println(1)"))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.execute("ruby", "puts 'no'")).isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test void inProcessProviderRejectsPythonBecauseItIsNotInstalledInTheHostEngine() {
+        assertThatThrownBy(() -> service.execute("python", "print(1)"))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("python runtime is unavailable");
+    }
+
+    @Test void sendsPythonToTheIsolatedProviderAndReturnsItsExecutionResponse() {
+        var expected = new ExecutionResponse("00000000-0000-0000-0000-000000000003", "python",
+                ExecutionResponse.Status.SUCCESS, "42\n", null, 3);
+        ExecutionProvider pythonProvider = (language, code) -> {
+            assertThat(language).isEqualTo("python");
+            assertThat(code).isEqualTo("print(6 * 7)");
+            return expected;
+        };
+        var dockerService = new ExecutionService(pythonProvider, runtime);
+
+        assertThat(dockerService.execute("python", "print(6 * 7)")).isEqualTo(expected);
     }
 
     @Test void deniesHostClassesAndKeepsSeparateContextState() {
@@ -82,7 +103,7 @@ class ExecutionServiceTest {
     @Test void storesGuestExecutionResultsIncludingGuestErrorsBeforeReturning() {
         var history = mock(ExecutionHistoryService.class);
         var response = new ExecutionResponse("00000000-0000-0000-0000-000000000001", "javascript", ExecutionResponse.Status.ERROR, "partial", "guest failure", 4);
-        ExecutionProvider scriptedProvider = code -> response;
+        ExecutionProvider scriptedProvider = (language, code) -> response;
         var persisted = new ExecutionService(scriptedProvider, runtime, history);
         assertThat(persisted.execute("javascript", "throw new Error('guest failure')")).isEqualTo(response);
         verify(history).save(response, "throw new Error('guest failure')");
@@ -92,7 +113,7 @@ class ExecutionServiceTest {
         var history = mock(ExecutionHistoryService.class);
         doThrow(new ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "storage unavailable"))
                 .when(history).save(any(), anyString());
-        ExecutionProvider scriptedProvider = code -> new ExecutionResponse("00000000-0000-0000-0000-000000000002", "javascript", ExecutionResponse.Status.SUCCESS, "1", null, 1);
+        ExecutionProvider scriptedProvider = (language, code) -> new ExecutionResponse("00000000-0000-0000-0000-000000000002", language, ExecutionResponse.Status.SUCCESS, "1", null, 1);
         var persisted = new ExecutionService(scriptedProvider, runtime, history);
         assertThatThrownBy(() -> persisted.execute("javascript", "1"))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("storage unavailable");

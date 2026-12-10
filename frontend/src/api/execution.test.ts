@@ -14,10 +14,21 @@ describe('executeCode', () => {
   });
 
   it('surfaces backend errors, unsupported languages, and network failures', async () => {
-    await expect(executeCode({ language: 'python', code: 'print(1)' }, vi.fn().mockResolvedValue(response({ message: 'Only JavaScript execution is supported.' }, 400))))
-      .rejects.toMatchObject({ message: 'Only JavaScript execution is supported.', status: 400, kind: 'request-rejected' });
+    await expect(executeCode({ language: 'ruby', code: "puts 'unsupported'" }, vi.fn().mockResolvedValue(response({ message: 'Only JavaScript and Python execution are supported.' }, 400))))
+      .rejects.toMatchObject({ message: 'Only JavaScript and Python execution are supported.', status: 400, kind: 'request-rejected' });
+    const pythonResult = { ...success, language: 'python', output: '42\n' };
+    await expect(executeCode({ language: 'python', code: 'print(6 * 7)' }, vi.fn().mockResolvedValue(response(pythonResult))))
+      .resolves.toEqual(pythonResult);
     await expect(executeCode({ language: 'javascript', code: 'x' }, vi.fn().mockRejectedValue(new Error('offline'))))
       .rejects.toMatchObject({ name: 'ExecutionApiError', kind: 'unavailable', message: 'The backend could not be reached.' });
+  });
+
+  it('accepts Python execution response language without weakening response validation', async () => {
+    const pythonResult = { ...success, language: 'python', output: '1\n' };
+    await expect(executeCode({ language: 'python', code: 'print(1)' }, vi.fn().mockResolvedValue(response(pythonResult))))
+      .resolves.toEqual(pythonResult);
+    await expect(executeCode({ language: 'python', code: 'print(1)' }, vi.fn().mockResolvedValue(response({ ...pythonResult, language: 'ruby' }))))
+      .rejects.toMatchObject({ kind: 'unexpected-response' });
   });
 
   it('maps actual timeout and worker/runtime failures without exposing arbitrary 5xx details', async () => {

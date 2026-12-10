@@ -19,7 +19,7 @@ class ContainerExecutionBenchmarkTest {
         for (int index = 0; index < 10; index++) {
             long started = System.nanoTime();
             try {
-                var response = provider.execute("(10 * " + (index + 1) + ") + 1");
+                var response = provider.execute("javascript", "(10 * " + (index + 1) + ") + 1");
                 if (response.status() == ExecutionResponse.Status.SUCCESS) {
                     successes++;
                 } else {

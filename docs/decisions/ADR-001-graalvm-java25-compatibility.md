@@ -1,6 +1,6 @@
 # ADR-001: GraalVM component line for the Java 25 host
 
-- **Status:** Provisional; not implemented
+- **Status:** Superseded by the Day 19 implementation update below
 - **Date:** 2026-11-20
 
 ## Context
@@ -75,4 +75,20 @@ This recommendation is provisional. Version alignment is evidence for the invest
 - [Maven Central: GraalJS Community 24.1.2](https://central.sonatype.com/artifact/org.graalvm.polyglot/js-community/24.1.2)
 - [Maven Central: Polyglot 25.5.5.0.3](https://central.sonatype.com/artifact/org.graalvm.polyglot/polyglot/25.5.5.0.3)
 - [Maven Central: GraalPy 24.1.2](https://central.sonatype.com/artifact/org.graalvm.polyglot/python/24.1.2)
+
+## Day 19 implementation update (2026-12-10)
+
+The isolated `backend/prototypes/graalvm-25.1` experiment resolved GraalJS and GraalPy 25.1.3 and ran both on Oracle JDK 25.0.1; its seven tests passed. It established fallback-runtime compatibility for that experiment, not optimized compilation or Docker isolation. A real container attempt with GraalPy embedded in the current HotSpot worker then failed at 128 and 256 MiB (OOM exit 137); at 512 MiB it ran, but cold startup took 36.5 seconds, beyond the existing 20-second worker deadline. Pre-initializing its resource cache did not resolve startup latency. That integration was rejected rather than increasing the worker limits or timeout.
+
+Production keeps the existing Polyglot/GraalJS 24.1.2 line for JavaScript and uses a separate, digest-pinned official GraalPy Community standalone 25.0.2 (Python 3.12.8) image for Python. The standalone runtime is independent of the Java host and completed a real `print(6 * 7)` worker execution under the existing 128 MiB, 0.50 CPU, 32-process, no-network, read-only-root, and 20-second limits. The worker capability endpoint probes both images by executing a small guest program and checking its actual output. This avoids claiming compatibility for a GraalPy-in-JVM combination that was too slow for the current one-shot sandbox.
+
+Java remains the Spring host and is not an executable guest language in this project. The project does not package an Espresso Java guest or compile arbitrary Java source. Ruby remains unimplemented; although the Polyglot ecosystem documents Ruby embedding and TruffleRuby offers JVM/native distributions, adding another runtime would expand the image and security surface without verified startup/resource behavior.
+
+References for this update:
+
+- [GraalVM embedding languages](https://www.graalvm.org/latest/reference-manual/embed-languages/)
+- [GraalPy documentation](https://graalpy.org/python-developers/docs/)
+- [GraalVM Community container images](https://github.com/graalvm/container)
+- [TruffleRuby project and runtime configurations](https://github.com/truffleruby/truffleruby)
+- [GraalVM 25 component compatibility notes](https://www.graalvm.org/release-notes/JDK_25/)
 - [Maven Central: GraalJS Community coordinate](https://central.sonatype.com/artifact/org.graalvm.polyglot/js-community)

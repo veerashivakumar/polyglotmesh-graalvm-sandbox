@@ -26,9 +26,9 @@ class ContainerExecutionProviderTest {
         var provider = new ContainerExecutionProvider(new ObjectMapper(), args -> {
             arguments.add(args);
             return process;
-        }, "worker@sha256:0123456789abcdef", ignored -> { });
+        }, "worker@sha256:0123456789abcdef", "python@sha256:abcdef0123456789", ignored -> { });
 
-        assertThat(provider.execute("1 + 1")).isEqualTo(response);
+        assertThat(provider.execute("javascript", "1 + 1")).isEqualTo(response);
         assertThat(arguments).hasSize(1);
         assertThat(arguments.get(0)).contains(
                 "--rm", "-i", "--network=none", "--read-only", "--cap-drop=ALL",
@@ -48,7 +48,7 @@ class ContainerExecutionProviderTest {
         var provider = new ContainerExecutionProvider(new ObjectMapper(), ignored -> process,
                 "worker:test", removed::add);
 
-        assertThatThrownBy(() -> provider.execute("while (true) {}"))
+        assertThatThrownBy(() -> provider.execute("javascript", "while (true) {}"))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception ->
                         assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.GATEWAY_TIMEOUT));
         assertThat(process.isAlive()).isFalse();
@@ -62,7 +62,7 @@ class ContainerExecutionProviderTest {
         var provider = new ContainerExecutionProvider(new ObjectMapper(), ignored -> process,
                 "worker:test", ignored -> { });
 
-        assertThatThrownBy(() -> provider.execute("1"))
+        assertThatThrownBy(() -> provider.execute("javascript", "1"))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception ->
                         assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY));
     }
@@ -74,7 +74,7 @@ class ContainerExecutionProviderTest {
         var malformedProvider = new ContainerExecutionProvider(new ObjectMapper(), ignored -> malformed,
                 "worker:test", malformedRemoved::add);
 
-        assertThatThrownBy(() -> malformedProvider.execute("1"))
+        assertThatThrownBy(() -> malformedProvider.execute("javascript", "1"))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception ->
                         assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY));
         assertThat(malformedRemoved).hasSize(1);
@@ -86,7 +86,7 @@ class ContainerExecutionProviderTest {
         var unexpectedProvider = new ContainerExecutionProvider(new ObjectMapper(), ignored -> unexpected,
                 "worker:test", unexpectedRemoved::add);
 
-        assertThatThrownBy(() -> unexpectedProvider.execute("1"))
+        assertThatThrownBy(() -> unexpectedProvider.execute("javascript", "1"))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception ->
                         assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY));
         assertThat(unexpectedRemoved).hasSize(1);
@@ -100,7 +100,7 @@ class ContainerExecutionProviderTest {
         var provider = new ContainerExecutionProvider(new ObjectMapper(), ignored -> process,
                 "worker:test", ignored -> { });
 
-        assertThat(provider.execute("1")).isEqualTo(response);
+        assertThat(provider.execute("javascript", "1")).isEqualTo(response);
     }
 
     @Test
@@ -111,7 +111,7 @@ class ContainerExecutionProviderTest {
                 "worker:test", removed::add);
 
         try {
-            assertThatThrownBy(() -> provider.execute("1"))
+            assertThatThrownBy(() -> provider.execute("javascript", "1"))
                     .isInstanceOfSatisfying(ResponseStatusException.class, exception ->
                             assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
             assertThat(Thread.currentThread().isInterrupted()).isTrue();
@@ -119,6 +119,25 @@ class ContainerExecutionProviderTest {
         } finally {
             Thread.interrupted();
         }
+    }
+
+    @Test
+    void sendsPythonToWorkerAndAcceptsOnlyMatchingLanguageResponse() throws Exception {
+        var response = new ExecutionResponse(EXECUTION_ID, "python", ExecutionResponse.Status.SUCCESS, "1\n", null, 2);
+        var process = new FakeProcess(new ObjectMapper().writeValueAsBytes(response), 0, true, false);
+        var arguments = new ArrayList<String[]>();
+        var provider = new ContainerExecutionProvider(new ObjectMapper(), args -> {
+            arguments.add(args);
+            return process;
+        },
+                "js-worker:test", "python-worker:test", ignored -> { });
+
+        assertThat(provider.execute("python", "print(1)")).isEqualTo(response);
+        assertThat(arguments.get(0)).contains("--memory=128m", "--cpus=0.50", "--pids-limit=32",
+                "--network=none", "--read-only", "--cap-drop=ALL", "python-worker:test");
+        assertThat(java.util.Arrays.asList(arguments.get(0))).noneMatch(value -> value.startsWith("--tmpfs=/graal-cache"));
+        assertThat(new ObjectMapper().readTree(process.stdin.toByteArray()).get("language").asText()).isEqualTo("python");
+        assertThat(new ObjectMapper().readTree(process.stdin.toByteArray()).get("code").asText()).isEqualTo("print(1)");
     }
 
     private static final class FakeProcess extends Process {

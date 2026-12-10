@@ -1,7 +1,9 @@
 # ADR-002: GraalVM 25.1 runtime compatibility prototype
 
-- **Status:** Experimental; production dependencies and APIs unchanged
+- **Status:** Historical prototype; production adoption superseded by Day 19 (2026-12-10)
 - **Date:** 2026-11-23
+
+This ADR captures the pre-integration experiment and its then-current verification. The production integration and updated verification are documented in the Day 19 update in [ADR-001](ADR-001-graalvm-java25-compatibility.md).
 
 ## Context
 

@@ -20,6 +20,9 @@ class PolyglotRuntimeServiceTest {
             assertThat(capabilities.languages()).filteredOn(language -> language.id().equals("python"))
                     .singleElement().extracting(LanguageCapability::status)
                     .isEqualTo(LanguageCapability.Status.NOT_INSTALLED);
+            assertThat(capabilities.languages()).filteredOn(language -> language.id().equals("ruby"))
+                    .singleElement().extracting(LanguageCapability::status)
+                    .isEqualTo(LanguageCapability.Status.NOT_INSTALLED);
         } finally {
             service.close();
         }

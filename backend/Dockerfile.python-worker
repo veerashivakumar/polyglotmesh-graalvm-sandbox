@@ -1,0 +1,5 @@
+FROM ghcr.io/graalvm/graalpy-community:25@sha256:918ff0247cc4a8c0b3400d9c7b43f49337573c1bd3747d6d2adb9dd2e89221ea
+WORKDIR /app
+COPY backend/src/main/python/worker.py /app/worker.py
+USER 65534:65534
+ENTRYPOINT ["graalpy", "/app/worker.py"]

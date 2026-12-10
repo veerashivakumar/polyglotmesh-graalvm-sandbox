@@ -23,7 +23,7 @@ const statusByApiErrorKind: Record<ExecutionApiErrorKind, StudioStatus> = {
   'request-rejected': 'execution-error',
 };
 
-export function StudioCanvas({ initialCode }: { initialCode?: string }) {
+export function StudioCanvas({ initialCode, availableLanguages = [] }: { initialCode?: string; availableLanguages?: string[] }) {
   const [language, setLanguage] = useState('javascript');
   const [selectedExample, setSelectedExample] = useState(initialCode ? 'Quick dispatch' : examples[1].name);
   const [code, setCode] = useState(initialCode ?? examples[1].code);
@@ -45,7 +45,13 @@ export function StudioCanvas({ initialCode }: { initialCode?: string }) {
 
   async function run() {
     if (running) return;
-    if (language !== 'javascript') { setError('Only JavaScript execution is available in the production API.'); setResult(undefined); setStatus('execution-error'); return; }
+    const capabilityId = language === 'javascript' ? 'js' : language;
+    if (!availableLanguages.includes(capabilityId)) {
+      setError(`${language === 'python' ? 'Python' : 'JavaScript'} execution worker is not available; check runtime capabilities.`);
+      setResult(undefined);
+      setStatus('runtime-unavailable');
+      return;
+    }
     setRunning(true); setStatus('running'); setError(''); setResult(undefined); setCopyMessage('');
     try {
       const response = await executeCode({ language, code });
@@ -87,16 +93,17 @@ export function StudioCanvas({ initialCode }: { initialCode?: string }) {
   }
 
   return <section className="studio" aria-label="Studio Canvas">
-    <div className="studio-heading"><div><span className="eyebrow">02 / STUDIO CANVAS</span><h2>Run a JavaScript snippet</h2></div>
+    <div className="studio-heading"><div><span className="eyebrow">02 / STUDIO CANVAS</span><h2>Run a {language === 'python' ? 'Python' : 'JavaScript'} snippet</h2></div>
       <div className="studio-selectors"><label className="language-select">EXAMPLE <select aria-label="Code example" value={selectedExample} onChange={(event) => loadExample(event.target.value)}>
         {initialCode && <option value="Quick dispatch">Quick dispatch</option>}
         {selectedExample === 'Previous execution' && <option value="Previous execution">Previous execution</option>}
         {examples.map((example) => <option key={example.name} value={example.name}>{example.name}</option>)}
       </select></label><label className="language-select">LANGUAGE <select value={language} onChange={(event) => { setLanguage(event.target.value); setError(''); setResult(undefined); setStatus('idle'); }}>
-        <option value="javascript">JavaScript</option>
+        <option value="javascript" disabled={!availableLanguages.includes('js')}>JavaScript{availableLanguages.includes('js') ? '' : ' (unavailable)'}</option>
+        <option value="python" disabled={!availableLanguages.includes('python')}>Python{availableLanguages.includes('python') ? '' : ' (unavailable)'}</option>
       </select></label></div></div>
     <textarea aria-label="Code editor" spellCheck={false} value={code} onChange={(event) => setCode(event.target.value)} />
-    <div className="studio-actions"><span><b className={`studio-state studio-state-${status}`}>{executionStatusLabels[status]}</b> · Java host with JavaScript guest · results come from the execution API</span>
+    <div className="studio-actions"><span><b className={`studio-state studio-state-${status}`}>{executionStatusLabels[status]}</b> · Java host with isolated guest execution · results come from the execution API</span>
       <button onClick={() => void run()} disabled={running}>{running ? 'RUNNING...' : 'RUN CODE'}</button></div>
     <ExecutionConsole running={running} error={error} result={result} status={status} onCopy={() => void copyResult()} onClear={clearResult} copyMessage={copyMessage} />
     <aside className="execution-history" aria-label="Persistent execution history"><h3>EXECUTION HISTORY <small>Persisted in MongoDB · source code and outputs are saved</small><button type="button" onClick={() => void refreshHistory()}>REFRESH</button></h3>

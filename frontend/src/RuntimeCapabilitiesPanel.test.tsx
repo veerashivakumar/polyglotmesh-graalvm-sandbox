@@ -4,10 +4,10 @@ import { RuntimeCapabilitiesPanel } from './RuntimeCapabilitiesPanel';
 import { languageAvailabilityLabel } from './languageAvailability';
 
 const capabilities = {
-  runtimeName: 'GraalVM Community', status: 'INITIALIZED' as const, runtimeVersion: '24.1.2', hostJavaVersion: '21',
+  runtimeName: 'Interpreted', status: 'INITIALIZED' as const, runtimeVersion: 'Development Build', hostJavaVersion: '25',
   languages: [
     { id: 'js', displayName: 'JavaScript', status: 'AVAILABLE' as const, diagnostic: null },
-    { id: 'python', displayName: 'Python', status: 'NOT_INSTALLED' as const, diagnostic: 'Language is not installed.' },
+    { id: 'python', displayName: 'Python', status: 'AVAILABLE' as const, diagnostic: null },
     { id: 'ruby', displayName: 'Ruby', status: 'NOT_INSTALLED' as const, diagnostic: 'Language is not installed.' },
   ], diagnostic: null,
 };
