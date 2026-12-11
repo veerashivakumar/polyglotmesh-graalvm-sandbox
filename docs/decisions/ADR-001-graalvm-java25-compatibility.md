@@ -5,9 +5,9 @@
 
 ## Context
 
-PolyglotMesh targets Java 25 and currently embeds the GraalVM Polyglot API and GraalJS Community runtime at 24.1.2. JavaScript execution is working. Python execution is not implemented. This decision records the compatibility evidence and the next investigation; it does not authorize or perform a dependency change.
+At the time of this decision (2026-11-20), PolyglotMesh targeted Java 25 and embedded the GraalVM Polyglot API and GraalJS Community runtime at 24.1.2. JavaScript execution was working and Python execution had not yet been implemented. This decision records that period's compatibility evidence and investigation; it does not authorize or perform a dependency change. The Day 19 implementation update below records the current separate GraalPy worker integration.
 
-## Current configuration
+## Configuration at the time of this decision
 
 - Maven compiler target: Java 25 (`backend/pom.xml`, `java.version`).
 - `org.graalvm.polyglot:polyglot:24.1.2` supplies the Polyglot API.

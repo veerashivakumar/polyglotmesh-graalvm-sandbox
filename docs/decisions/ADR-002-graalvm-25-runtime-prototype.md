@@ -7,7 +7,7 @@ This ADR captures the pre-integration experiment and its then-current verificati
 
 ## Context
 
-PolyglotMesh production currently uses Java 25 with Polyglot API and GraalJS Community 24.1.2. Day 5 JavaScript execution runs in a one-shot Docker worker with OS-level restrictions. Python is not integrated into the execution API. Day 6 ADR-001 recommended a separate aligned GraalVM 25 component experiment.
+**Historical status (Day 6):** at the time this prototype was recorded, production used Java 25 with Polyglot API and GraalJS Community 24.1.2, and Python was not integrated. The current production status is documented in [architecture.md](../architecture.md): JavaScript and Python execute in separate one-shot Docker workers, with GraalPy Community standalone used for Python. Java remains the Spring Boot host language; Java and Ruby guest execution are unsupported.
 
 The experiment lives under `backend/prototypes/graalvm-25.1/`. It is not part of the backend Maven build, production dependency graph, Docker image, or execution API.
 
@@ -53,7 +53,7 @@ Compared with production's 24.1.2 setup, the Polyglot `Context` embedding patter
 
 `RuntimeCompatibilityPrototype` opens and closes a new context per evaluation. It limits allowed languages to JavaScript and Python, denies host access/class lookup, IO, environment access, native access, process creation, threads, and polyglot access, bounds source and output, and applies a statement limit. The Python worker accepts a data-only string of at most 256 characters and passes it as a binding to a fixed script; input is not interpolated into source code. Guest output and runtime diagnostics are kept separate.
 
-These are Polyglot context restrictions for a feasibility prototype. They are not an OS security boundary. The existing Docker worker remains the only configured process/container boundary and remains JavaScript-only.
+These are Polyglot context restrictions for a feasibility prototype. They are not an OS security boundary. At the time of this prototype, the production Docker worker supported JavaScript only. Production now uses separate Docker workers for JavaScript and Python; see [architecture.md](../architecture.md) for current controls and worker details.
 
 ## Verification results
 
@@ -72,7 +72,7 @@ No Docker test is reported as passed. The Docker security flags and worker restr
 
 ## Decision
 
-Keep the production dependency line at 24.1.2 and leave the Docker worker/API unchanged. Retain this separate 25.1.3 prototype as evidence that JavaScript and controlled GraalPy execution can initialize on the current Java 25.0.1 host using the fallback runtime. Do not describe Python as production-integrated or this classpath prototype as an OS sandbox.
+**Decision at the time:** keep the production dependency line at 24.1.2 and leave the then-current Docker worker/API unchanged. This separate 25.1.3 prototype is evidence that JavaScript and controlled GraalPy execution can initialize on the tested Java 25.0.1 host using the fallback runtime; it is not an OS sandbox. The later production Python integration uses the separate standalone GraalPy worker described in the current architecture documentation.
 
 ## Risks and next steps
 

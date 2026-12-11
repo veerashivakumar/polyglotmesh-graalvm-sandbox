@@ -41,6 +41,8 @@ export default function App() {
   }, []);
   useEffect(() => { void checkRuntime(); }, [checkRuntime]);
   useEffect(() => {
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (motionPreference.matches) return;
     const timers = new Map<number, HTMLElement>();
     const ripple = (event: PointerEvent) => {
       const ring = document.createElement('span');
@@ -48,7 +50,7 @@ export default function App() {
       ring.style.left = `${event.clientX}px`;
       ring.style.top = `${event.clientY}px`;
       document.body.appendChild(ring);
-      const timer = window.setTimeout(() => { ring.remove(); timers.delete(timer); }, 700);
+      const timer = window.setTimeout(() => { ring.remove(); timers.delete(timer); }, 900);
       timers.set(timer, ring);
     };
     document.addEventListener('pointerdown', ripple);
@@ -59,11 +61,11 @@ export default function App() {
       const move = (event: PointerEvent) => {
         const rect = card.getBoundingClientRect();
         const x = event.clientX - rect.left, y = event.clientY - rect.top;
-        const rotateX = ((y - rect.height / 2) / (rect.height / 2)) * -3.5;
-        const rotateY = ((x - rect.width / 2) / (rect.width / 2)) * 3.5;
+        const rotateX = ((y - rect.height / 2) / (rect.height / 2)) * -2.7;
+        const rotateY = ((x - rect.width / 2) / (rect.width / 2)) * 2.7;
         card.style.setProperty('--mouse-x', `${x}px`);
         card.style.setProperty('--mouse-y', `${y}px`);
-        card.style.transform = `perspective(900px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.008,1.008,1.008)`;
+        card.style.transform = `perspective(900px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.006,1.006,1.006)`;
       };
       const leave = () => { card.style.transform = 'perspective(900px) rotateX(0deg) rotateY(0deg) scale3d(1,1,1)'; };
       card.addEventListener('pointermove', move);
