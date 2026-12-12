@@ -15,17 +15,19 @@ The host JDK 25.0.1 used by the project reports fallback Truffle interpretation 
 
 ## Ruby dependency
 
-Maven probes for `org.graalvm.polyglot:ruby:25.1.3`, `ruby-community:25.1.3`, and `truffleruby:25.1.3` did not resolve Maven Central artifacts. A same-JVM Ruby implementation was not fabricated.
+Maven Central metadata for `org.graalvm.polyglot:ruby-community` has releases through 25.0.0 and no 25.1.3 release. Direct POM probes for 25.1.3 returned HTTP 404. The host JDK is Oracle JDK 25.0.1, not a GraalVM JDK. Combining a 25.0.0 Ruby artifact with the project's 25.1.3 Polyglot core would not be a verified supported integration, so no same-JVM Ruby dependency was added.
 
 ## Native Image
 
-Native Image is not configured or built. `native-image` is unavailable and the current Java installation is not a GraalVM distribution. A compatible GraalVM distribution and native toolchain are required before this requirement can be verified.
+Native Image configuration is present behind the Maven `native` profile using Native Build Tools 0.11.3. Oracle GraalVM JDK 25.0.4 was downloaded and `native-image.cmd --version` reported Native Image 25.0.4. The real `mvn ... native:compile` attempt reached the native-image builder, but failed with:
 
-The 2026-12-12 environment check confirmed Java 25.0.1 and Docker 29.8.2, but no `native-image` or GraalVM Native Build Tools profile was available in the executable distribution. Native Image remains blocked, not complete.
+`Error: Failed to find a suitable version of Visual Studio with 'vswhere.exe'. Please make sure that Visual Studio 2022 version 17.6.0 or later is installed.`
+
+Visual Studio Build Tools 2022 installation was attempted and its installer exited with code `2148734267`. No native executable or native smoke test is available in this environment. Native Image remains BLOCKED, not complete.
 
 ## Zero-copy
 
-Direct Java `HashMap` mutation by GraalPy is verified. It does not prove general memory sharing, zero-copy performance or the absence of a language-interoperability bridge.
+Direct Java `HashMap` mutation by GraalPy is verified: the original bound Java object is changed by GraalPy and observed from Java in two focused tests. This proves direct host-object interoperability without JSON serialization. It does not prove physical zero-copy memory sharing or eliminate language-interoperability bridge costs.
 
 ## Benchmark
 

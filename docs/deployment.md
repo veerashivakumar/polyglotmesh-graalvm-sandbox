@@ -108,4 +108,15 @@ Invoke-RestMethod http://127.0.0.1:8080/api/runtime/capabilities
 
 ## Native Image
 
-Native Image is not enabled in the current repository because the active JDK 25 installation does not provide `native-image` and no supported GraalVM distribution is available in the environment. Do not report the native executable as built or verified. A supported GraalVM JDK with Native Image and the platform build toolchain must be used in a reproducible environment; add Maven Native Build Tools configuration and run health/integration smoke tests against the generated executable before claiming completion.
+Native Image support is configured but not complete. The Maven `native` profile uses Native Build Tools 0.11.3. On a supported Windows machine, install Oracle GraalVM JDK 25 and Visual Studio 2022 17.6+ with C++ build tools/Windows SDK, then run:
+
+```powershell
+$env:JAVA_HOME="C:\path\to\graalvm-jdk-25"
+$env:PATH="$env:JAVA_HOME\bin;$env:PATH"
+Set-Location backend
+mvn.cmd --batch-mode "-Pnative" "-DskipTests" native:compile
+.\target\polyglotmesh.exe
+Invoke-RestMethod http://127.0.0.1:8080/api/health
+```
+
+The executable name and exact output path must be confirmed after a successful build. The 2026-12-12 attempt used Oracle GraalVM JDK 25.0.4, but failed because no suitable Visual Studio/MSVC toolchain was found. Do not report Native Image as complete until the executable starts and the health endpoint responds.

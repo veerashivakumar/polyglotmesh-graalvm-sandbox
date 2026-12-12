@@ -8,7 +8,7 @@ Statuses use only: **COMPLETE**, **PARTIAL**, **NOT IMPLEMENTED**, **BLOCKED**, 
 
 | Exact PDF requirement | Implementation location | Test/live evidence | Status | Remaining limitation |
 |---|---|---|---|---|
-| Spring Boot 3 WebFlux execution API | `backend/src/main/java/.../execution/ExecutionController.java`, `ExecutionService.java` | 61-test Maven verification; live HTTP smoke | COMPLETE | API authentication and authorization are not implemented |
+| Spring Boot 3 WebFlux execution API | `backend/src/main/java/.../execution/ExecutionController.java`, `ExecutionService.java` | 62-test Maven verification; live HTTP smoke | COMPLETE | API authentication and authorization are not implemented |
 | GraalVM Polyglot runtime | `backend/pom.xml`, `runtime/PolyglotRuntimeService.java` | GraalVM 25.1.3 initialized under Oracle JDK 25.0.1 fallback mode | PARTIAL | Host JVMCI/native runtime optimization is unavailable |
 | JavaScript guest execution | `InProcessExecutionProvider.java`, `ContainerExecutionProvider.java`, `WorkerMain.java` | Real Docker and in-process tests; live Docker execution returned `audit-js` | COMPLETE | No zero-copy claim |
 | Python guest execution | GraalPy Docker worker and in-process GraalPy 25.1.3 provider | Real Python worker tests and live execution; live `audit-py` | COMPLETE | In-process fallback runtime, not optimizing GraalPy |
@@ -21,8 +21,8 @@ Statuses use only: **COMPLETE**, **PARTIAL**, **NOT IMPLEMENTED**, **BLOCKED**, 
 | HashMap passed directly to Python and mutated | `HashMapInteropService.java` | `HashMapInteropServiceTest`, live `/api/interop/hashmap-python` | COMPLETE | Demonstration uses fixed values and fixed code |
 | Saving/loading polyglot scripts into a database | `ScriptController.java`, `ScriptService.java`, MongoDB repository and React script manager | Script service tests and live create/update/delete smoke | COMPLETE | No user ownership or authentication |
 | MongoDB mock/data binding | `DataBindingService.java`, `DataBindingController.java` | `DataBindingServiceTest`, live 3-row transformation | COMPLETE | Only one approved `standard-pricing` dataset is exposed |
-| Native Image standalone executable | No GraalVM Native Image toolchain or build artifact | `native-image --version` unavailable | BLOCKED | Requires GraalVM distribution, native-image, native build toolchain and verification |
-| Ruby same-JVM | No TruffleRuby implementation | Maven coordinate probes returned no 25.1.3 artifacts | BLOCKED | Requires supported TruffleRuby distribution/dependency |
+| Native Image standalone executable | Maven Native Build Tools `native` profile; GraalVM JDK 25.0.4 Native Image launcher | `native:compile` attempted; failed to find Visual Studio 2022/MSVC via `vswhere.exe` | BLOCKED | Requires Visual Studio 2022 17.6+ with C++ tools, native build and executable smoke verification |
+| Ruby same-JVM | No TruffleRuby implementation | Maven Central metadata shows `ruby-community` only through 25.0.0; no 25.1.3 POM/artifact exists; host is Oracle JDK 25.0.1 | BLOCKED | Requires supported TruffleRuby distribution/dependency matching the host GraalVM/JDK toolchain |
 | Java guest source execution | Java is host application | Unsupported-language tests | NOT IMPLEMENTED | PDF describes Java database interaction as host/guest context, but arbitrary Java source execution is not part of this implementation |
 | Traditional REST baseline comparison | `/api/benchmarks/baseline` | Live benchmark endpoint | COMPLETE | Mock baseline only; it is not a separate external REST service |
 | MongoDB execution-history persistence | `ExecutionHistoryService.java`, repository and React history screen | 10 history tests and live retrieval smoke | COMPLETE | MongoDB deployment security remains operator-managed |
@@ -53,7 +53,7 @@ The PDF's same-JVM Ruby and Native Image goals could not be verified and remain 
 
 ## Final verification evidence
 
-- Backend: 61 tests passed, 0 failures, 0 errors on 2026-12-12.
+- Backend: 62 tests passed, 0 failures, 0 errors on 2026-12-12.
 - Frontend: 32 Vitest tests passed.
 - Frontend production build: passed.
 - MongoDB Docker container: healthy and connected on loopback.

@@ -11,7 +11,7 @@ Set-Location backend
 mvn.cmd clean verify
 ```
 
-The final clean verification run on 2026-12-12 passed 61 tests with 0 failures and 0 errors.
+The final clean verification run on 2026-12-12 passed 62 tests with 0 failures and 0 errors.
 
 The suite includes:
 
@@ -62,7 +62,7 @@ Execute JavaScript, Python and Ruby using `POST /api/executions` JSON bodies. De
 
 ## Environment-dependent limitations
 
-- Native Image tests require a GraalVM distribution and `native-image`.
+- Native Image build: Oracle GraalVM JDK 25.0.4 and Native Build Tools 0.11.3 were tested. `native:compile` reached Native Image but was blocked because no suitable Visual Studio 2022/MSVC toolchain was detected (`vswhere.exe` and Visual Studio 2022 17.6+ required).
 - Ruby same-JVM tests require a supported and available TruffleRuby dependency; it is not currently available as a Maven coordinate.
 - Live Docker tests require Docker Desktop to expose a usable engine.
 
@@ -74,6 +74,7 @@ Execute JavaScript, Python and Ruby using `POST /api/executions` JSON bodies. De
 - Active provider: `docker`.
 - JavaScript, Python and Ruby: `AVAILABLE`.
 - Live Java `HashMap` mutation: `finalPrice` changed from `0.0` to `90.0`.
+- `HashMapInteropServiceTest`: 2 tests passed, including direct mutation of the original Java `HashMap` bound to GraalPy.
 - Live approved dataset: 3 rows transformed.
 - MongoDB container: healthy.
 - Live JavaScript execution returned status `SUCCESS` with output `42\n42`.
