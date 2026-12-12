@@ -21,6 +21,8 @@ Maven probes for `org.graalvm.polyglot:ruby:25.1.3`, `ruby-community:25.1.3`, an
 
 Native Image is not configured or built. `native-image` is unavailable and the current Java installation is not a GraalVM distribution. A compatible GraalVM distribution and native toolchain are required before this requirement can be verified.
 
+The 2026-12-12 environment check confirmed Java 25.0.1 and Docker 29.8.2, but no `native-image` or GraalVM Native Build Tools profile was available in the executable distribution. Native Image remains blocked, not complete.
+
 ## Zero-copy
 
 Direct Java `HashMap` mutation by GraalPy is verified. It does not prove general memory sharing, zero-copy performance or the absence of a language-interoperability bridge.

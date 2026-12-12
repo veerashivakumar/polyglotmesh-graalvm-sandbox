@@ -53,17 +53,19 @@ The PDF's same-JVM Ruby and Native Image goals could not be verified and remain 
 
 ## Final verification evidence
 
-- Backend: 61 tests passed, 0 failures, 0 errors.
+- Backend: 61 tests passed, 0 failures, 0 errors on 2026-12-12.
 - Frontend: 32 Vitest tests passed.
 - Frontend production build: passed.
 - MongoDB Docker container: healthy and connected on loopback.
 - Live health endpoint: `UP`.
 - Live runtime capability endpoint: JavaScript, Python and Ruby `AVAILABLE`.
 - Live JavaScript, Python and Ruby execution: successful.
+- Live JavaScript infinite-loop execution: terminated by the GraalJS statement limit.
+- Live Python outbound socket attempt: blocked.
 - Live HashMap demonstration: Java observed `finalPrice = 90.0`.
 - Live approved dataset: 3 rows transformed.
 - Named script create/update/delete live smoke: successful.
-- Latest Docker benchmark test: 10 successes, 0 failures, median `9133.5 ms`, range `8704–9562 ms`, mean `9111.3 ms`.
+- Live Docker benchmark: 10 Docker JS successes, median `9719.391 ms`, P95 `11110.292 ms`; in-process GraalJS median `6.136 ms`, P95 `7.791 ms`; loopback HTTP median `4.002 ms`, P95 `5.973 ms`.
 
 ## GitHub repository state
 

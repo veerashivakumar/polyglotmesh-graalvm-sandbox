@@ -31,6 +31,7 @@ The API currently has **no authentication, authorization, per-user history isola
 - Backend tests cover request validation, persisted-record bounds/identifiers, history pagination and Mongo failure mapping, error redaction, CORS allow/deny behavior, JavaScript guest host/IO restrictions, Python output bounds/errors/timeouts and Docker restrictions, worker language protocol, capability probes, and Docker worker timeout/failure/cleanup requests.
 - Frontend tests/build validate JavaScript, Python, and Ruby API response handling, capability display, retry states, and UI behavior. The frontend build includes TypeScript checking.
 - `docker-compose.yml` was inspected and its port binding is configured to localhost.
+- Live 2026-12-12 verification passed JavaScript, Python and Ruby execution, JavaScript statement-limit termination, Python network blocking, HashMap interoperability, MongoDB data binding, script CRUD and execution-history persistence.
 - Day 19 verification on 2026-12-10 passed all 47 backend Maven tests, including four real Python worker integration tests; the live JavaScript worker check completed 10/10 executions. All 25 frontend tests and the production TypeScript/build check passed. Live API calls against MongoDB confirmed successful JavaScript and Python capability probes and executions, history retrieval for both languages, and HTTP 400 rejection of Ruby and Java source execution. Temporary verification records were deleted.
 
 ### Inspected but not dynamically verified in this environment

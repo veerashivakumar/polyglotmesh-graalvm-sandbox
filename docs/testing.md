@@ -11,7 +11,7 @@ Set-Location backend
 mvn.cmd clean verify
 ```
 
-The final clean verification run passed 61 tests with 0 failures and 0 errors.
+The final clean verification run on 2026-12-12 passed 61 tests with 0 failures and 0 errors.
 
 The suite includes:
 
@@ -76,5 +76,13 @@ Execute JavaScript, Python and Ruby using `POST /api/executions` JSON bodies. De
 - Live Java `HashMap` mutation: `finalPrice` changed from `0.0` to `90.0`.
 - Live approved dataset: 3 rows transformed.
 - MongoDB container: healthy.
+- Live JavaScript execution returned status `SUCCESS` with output `42\n42`.
+- Live Python execution returned status `SUCCESS` with output `42\n`.
+- Live Ruby execution returned status `SUCCESS` with output `42\n`.
+- Live JavaScript infinite-loop execution was rejected by the GraalJS statement limit.
+- Live Python outbound socket attempt was blocked and returned `network blocked`.
+- Live named-script create, update, get and delete operations passed with `sourceCode`.
+- Live execution history returned persisted source and records after real guest executions.
+- Live benchmark on 2026-12-12: in-process GraalJS median 6.136 ms / P95 7.791 ms; Docker JavaScript median 9719.391 ms / P95 11110.292 ms; loopback HTTP median 4.002 ms / P95 5.973 ms.
 
-The latest Docker benchmark test used 10 executions and passed 10 successes. Median: `9133.5 ms`; range: `8704`–`9562 ms`; mean: `9111.3 ms`.
+The 2026-12-12 Docker benchmark used 10 executions and passed 10 successes. Docker JavaScript median: `9719.391 ms`; P95: `11110.292 ms`.

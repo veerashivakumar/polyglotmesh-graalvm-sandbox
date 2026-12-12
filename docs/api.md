@@ -64,6 +64,16 @@ Deletes one record and returns HTTP `204`; malformed UUIDs return `400`, absent 
 
 `GET /api/scripts` lists saved JavaScript, Python, and Ruby scripts newest first. `POST /api/scripts` creates a named script; `PUT /api/scripts/{id}` updates an existing script; and `DELETE /api/scripts/{id}` removes it. Script names are 1–80 characters, source is 1–20,000 characters, and only JavaScript, Python, and Ruby are accepted. List, create, update, and delete failures caused by MongoDB availability return HTTP `503`.
 
+Create and update requests use `sourceCode`:
+
+```json
+{
+  "name": "pricing example",
+  "language": "javascript",
+  "sourceCode": "console.log(42)"
+}
+```
+
 ## `GET /api/database/status`
 
 Runs a MongoDB ping and returns `status: CONNECTED` with the database name only when the ping succeeds; unavailable MongoDB returns `DISCONNECTED` and a generic error. `historyPersistenceEnabled` is `null` when the ping succeeds because a ping does not verify repository reads or writes; it is `false` when MongoDB is unreachable. The HTTP endpoint itself remains available to report a disconnected database. Execution history is only confirmed saved when `POST /api/executions` returns successfully; that endpoint returns HTTP `503` if its repository save fails.

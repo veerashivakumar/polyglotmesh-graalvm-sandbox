@@ -105,3 +105,7 @@ Invoke-RestMethod http://127.0.0.1:8080/api/health
 Invoke-RestMethod http://127.0.0.1:8080/api/database/status
 Invoke-RestMethod http://127.0.0.1:8080/api/runtime/capabilities
 ```
+
+## Native Image
+
+Native Image is not enabled in the current repository because the active JDK 25 installation does not provide `native-image` and no supported GraalVM distribution is available in the environment. Do not report the native executable as built or verified. A supported GraalVM JDK with Native Image and the platform build toolchain must be used in a reproducible environment; add Maven Native Build Tools configuration and run health/integration smoke tests against the generated executable before claiming completion.

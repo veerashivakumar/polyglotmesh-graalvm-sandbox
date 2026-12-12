@@ -19,6 +19,21 @@
 | Native Image | Native Image toolchain is not installed | `native-image --version` failed/not found | BLOCKED | Requires GraalVM distribution with native-image and additional build verification |
 | Frontend five-screen dashboard | Runtime, IDE, isolation, audit, database/script screens | 32 Vitest tests and Vite build | COMPLETE | Browser live integration requires running backend/MongoDB/Docker |
 
+## Final live evidence (2026-12-12)
+
+- Backend Maven verification: 61 tests passed, 0 failures, 0 errors.
+- Frontend: 32 Vitest tests passed and the Vite/TypeScript production build passed.
+- Live backend health: `UP`.
+- Live MongoDB status: `CONNECTED`.
+- Live runtime capability: JavaScript, Python and Ruby `AVAILABLE`.
+- Live JavaScript, Python and Ruby executions returned real `SUCCESS` results.
+- Live JavaScript infinite-loop source was terminated by the GraalJS statement limit.
+- Live Python network attempt was blocked and reported `network blocked`.
+- Live HashMap demonstration mutated `finalPrice` from `0.0` to `90.0`.
+- Live approved dataset transformation returned three rows.
+- Live named-script create, update, read and delete succeeded.
+- Live Docker benchmark values are recorded in `docs/testing.md`; they are timing observations, not zero-copy proof.
+
 ## Latest live verification
 
 - Live backend health: `UP`.
@@ -27,7 +42,7 @@
 - Live execution: JavaScript, Python and Ruby each returned successful bounded output.
 - Live same-JVM HashMap demo returned `finalPrice = 90.0` after Java passed the original `HashMap` to GraalPy.
 - Live approved MongoDB dataset returned three transformed rows through GraalPy.
-- Live benchmark (2 warm-ups, 10 samples): in-process GraalJS median 38.68 ms / P95 64.35 ms; Docker JavaScript median 10.10 s / P95 10.49 s; loopback REST mock median 4.92 ms / P95 8.71 ms. These are infrastructure observations, not zero-copy proof.
+- Live benchmark (2 warm-ups, 10 samples on 2026-12-12): in-process GraalJS median 6.136 ms / P95 7.791 ms; Docker JavaScript median 9719.391 ms / P95 11110.292 ms; loopback REST mock median 4.002 ms / P95 5.973 ms. These are infrastructure observations, not zero-copy proof.
 
 ## Same-JVM evidence
 
