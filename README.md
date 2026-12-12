@@ -1,6 +1,15 @@
 # PolyglotMesh
 
-PolyglotMesh is a sandbox for exploring a multi-language runtime. The backend uses GraalVM Polyglot 25.1.3, with JavaScript and GraalPy available in-process and Docker one-shot workers available for untrusted JavaScript, Python and Ruby execution. Ruby is not embedded in the Java JVM. Java source-code guest execution is not implemented; the IDE uses Monaco Editor.
+PolyglotMesh is a controlled GraalVM multi-language runtime sandbox for Java, JavaScript, Python and Ruby education and demonstration. It combines a Java 25 Spring Boot WebFlux API, Docker-isolated guest workers, fixed same-JVM GraalJS/GraalPy demonstrations, MongoDB persistence and a React/Monaco five-window IDE.
+
+## Objectives
+
+- Execute JavaScript and Python both in-process and in Docker.
+- Execute Ruby through an isolated Docker worker.
+- Demonstrate direct Java `HashMap` interoperability with GraalPy.
+- Persist execution history and named scripts in MongoDB.
+- Process an approved MongoDB dataset through a fixed GraalPy workflow.
+- Make sandbox boundaries and benchmark limitations explicit.
 
 ## Architecture
 
@@ -40,6 +49,20 @@ From `frontend/`, run `npm ci` and `npm run dev`. Copy `.env.example` to `.env.l
 
 `GET /api/health` checks HTTP application reachability. `GET /api/runtime/capabilities` reports runtime initialization and detected guest languages. Execution history is saved to MongoDB; see [docs/api.md](docs/api.md).
 
+Core endpoints include:
+
+- `POST /api/executions`
+- `GET /api/executions`
+- `DELETE /api/executions/{id}`
+- `GET /api/scripts`
+- `POST /api/scripts`
+- `PUT /api/scripts/{id}`
+- `DELETE /api/scripts/{id}`
+- `GET /api/interop/hashmap-python`
+- `GET /api/data-binding/datasets`
+- `GET /api/data-binding/execute`
+- `GET /api/benchmarks/comparison`
+
 ## Checks
 
 In `backend/`, run `mvn test` and `mvn package`. In `frontend/`, run `npm test` and `npm run build`.
@@ -57,3 +80,13 @@ Docker execution requires a running Docker daemon and worker images for JavaScri
 The Runtime Hub displays worker capabilities verified by executing a small guest program. The isolation window describes configured worker controls and distinguishes Docker execution from in-process contexts. Zero-copy measurement is not implemented; worker test timings do not establish zero-copy performance. The IDE executes JavaScript, Python, and Ruby through the real API and reloads persisted history from MongoDB; the Database Integration window shows a live backend ping result. Java source-code execution is not supported; Java is the host language.
 
 Security posture, access-control limitations, verification status, and production hardening requirements are documented in [docs/security.md](docs/security.md). The API currently has no authentication or authorization; keep it local and controlled.
+
+Additional documentation:
+
+- [Architecture](docs/architecture.md)
+- [Deployment](docs/deployment.md)
+- [API contract](docs/api.md)
+- [Testing](docs/testing.md)
+- [Security](docs/security.md)
+- [Final PDF compliance report](docs/final-pdf-compliance-report.md)
+- [Known limitations](docs/known-limitations.md)

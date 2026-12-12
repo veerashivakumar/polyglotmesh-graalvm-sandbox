@@ -22,7 +22,7 @@ The response includes the running runtime name/version, host Java version, overa
 
 ## `POST /api/executions`
 
-Executes JavaScript, Python, or Ruby in a one-shot Docker worker by default. Accepted language identifiers are `javascript`, `js`, `python`, and `ruby`. A missing, null, malformed, unsupported, or invalid request receives HTTP `400`. Source longer than 20,000 characters or a request body exceeding the 64 KiB WebFlux codec limit receives HTTP `413`. Docker/worker unavailability returns HTTP `503`; worker startup failures return `502`; a worker exceeding the 20-second wall-clock deadline returns `504`. The backend never switches to in-process execution after these failures. Set `EXECUTION_PROVIDER=in-process` explicitly to use the development-only embedded JavaScript provider; Python and Ruby requests are unavailable in that mode.
+Executes JavaScript, Python, or Ruby in a one-shot Docker worker by default. Accepted language identifiers are `javascript`, `js`, `python`, and `ruby`. A missing, null, malformed, unsupported, or invalid request receives HTTP `400`. Source longer than 20,000 characters or a request body exceeding the 64 KiB WebFlux codec limit receives HTTP `413`. Docker/worker unavailability returns HTTP `503`; worker startup failures return `502`; a worker exceeding the 20-second wall-clock deadline returns `504`. The backend never switches to in-process execution after these failures. Set `EXECUTION_PROVIDER=in-process` explicitly to use development-only embedded GraalJS/GraalPy contexts. Ruby requests remain unavailable in-process and must use Docker mode. No Docker fallback occurs after an in-process failure.
 
 Request:
 

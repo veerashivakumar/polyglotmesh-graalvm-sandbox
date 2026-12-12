@@ -43,11 +43,11 @@ For a plain-language implementation explanation, see [mid-review-technical-guide
 
 ## Project overview
 
-PolyglotMesh is a Java-hosted polyglot runtime sandbox. The Spring Boot WebFlux service accepts JavaScript or Python execution requests and, by default, starts a one-shot Docker worker for the selected language. Java is the host language, not an executable guest language; Ruby is unsupported. The React and Vite frontend recreates the five-window studio reference and uses the service health, runtime capability, and execution APIs.
+PolyglotMesh is a Java-hosted polyglot runtime sandbox. The Spring Boot WebFlux service accepts JavaScript, Python or Ruby execution requests and, by default, starts a one-shot Docker worker for the selected language. Java is the host language, not an arbitrary executable guest language. The React and Vite frontend recreates the five-window studio reference and uses the service health, runtime capability, and execution APIs.
 
 ## Problem statement
 
-Embedding guest languages in a Java application is useful for controlled scripting, but it needs a clear boundary between host and guest and a way to report output and failures. This demonstration shows both supported guest paths, JavaScript and Python, and their current container controls. Java is used to implement the Spring Boot host; Java guest execution and Ruby execution are unsupported.
+Embedding guest languages in a Java application is useful for controlled scripting, but it needs a clear boundary between host and guest and a way to report output and failures. This demonstration shows the supported guest paths, JavaScript, Python and Ruby, and their current container controls. Java is used to implement the Spring Boot host. Ruby runs in Docker and Java source is not accepted as guest source.
 
 ## Architecture
 
@@ -79,7 +79,7 @@ The UI's runtime capability response describes the runtime detected inside the A
 - `POST /api/executions` accepts JavaScript or Python and returns an execution ID, `SUCCESS` or `ERROR`, output, error, and execution duration.
 - JavaScript runs in a GraalJS worker; Python runs in a separate GraalPy worker. Docker is the default execution provider. Each request uses a new container with networking disabled, a read-only root, dropped capabilities, no-new-privileges, memory/CPU/PID limits, and a non-root user.
 - Studio examples are loaded into the editor without running. Execution history is loaded from MongoDB and can be refreshed, reopened, and deleted.
-- The IDE supports JavaScript and Python execution. Java is the Spring Boot host language and cannot be selected as a guest execution language; Ruby is unsupported.
+- The IDE supports JavaScript, Python and Ruby execution. Java is the Spring Boot host language and cannot be selected as guest source; Ruby uses Docker.
 - Zero-Copy Audit has no measured benchmark data. The audit window displays that limitation instead of generated sample results.
 
 ## Prerequisites
@@ -130,7 +130,7 @@ Open the Vite URL, usually `http://localhost:5173`. To use another backend, set 
 8. In **Execution History**, click **Refresh** and confirm both records appear. Click **Reopen** on each and confirm the editor receives the saved source.
 9. Delete only the two new browser-demo records. Refresh history and confirm they are gone.
 10. Open **Database Integration**, click **Refresh status**, and show the current `/api/database/status` result.
-11. Briefly explain the configured Docker restrictions on **Sandbox Isolation**. Distinguish the Docker process boundary from the development-only in-process JavaScript context. Java remains the host language; Java and Ruby guest execution are unsupported.
+11. Briefly explain the configured Docker restrictions on **Sandbox Isolation**. Distinguish the Docker process boundary from development-only in-process JavaScript/GraalPy contexts. Java remains the host language; Ruby is Docker-only.
 12. Explain on **Zero-Copy Audit** that no zero-copy performance measurements are available; do not present illustrative values or execution timings as benchmarks.
 13. If a live dependency is unavailable, show the UI's unavailable state and report the affected demo steps as unverified. Do not describe earlier API or automated checks as browser verification.
 
@@ -240,11 +240,11 @@ If `docker version` shows only Client and no Server, run `docker context ls` and
 
 `backend/prototypes/graalvm-25.1/` tests JavaScript and controlled GraalPy evaluation with aligned 25.1.3 components. Its ADR records passing prototype tests on Oracle JDK 25.0.1 using a fallback runtime, and the limitations of that environment. This isolated experiment is feasibility evidence only: it does not establish production availability, optimizing runtime behavior, or an OS sandbox for Python.
 
-The current execution API supports Python through the separate GraalPy worker described above. This is distinct from the prototype and its validation evidence. Java guest execution and Ruby remain unsupported.
+The current execution API supports Python through a Docker GraalPy worker and, in explicit in-process mode, GraalPy 25.1.3. Ruby is supported through Docker. Java guest source remains unsupported.
 
 ## Current limitations
 
-- JavaScript and Python are accepted by the production execution API; Java guest execution and Ruby are unsupported.
+- JavaScript, Python and Ruby are accepted by the Docker execution API; Java guest source remains unsupported.
 - Docker is required for the default isolated provider, and both worker images must be available locally.
 - Runtime capabilities report the API process runtime, not Docker readiness.
 - The live MongoDB and Docker flow requires a running Docker daemon, configured `.env` credentials, and a locally built worker image.

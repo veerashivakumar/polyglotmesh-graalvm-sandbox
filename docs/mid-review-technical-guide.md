@@ -4,11 +4,11 @@ This guide describes the code that exists in this repository. PolyglotMesh is a 
 
 ## 1. What the project does
 
-The IDE supports JavaScript and Python execution: it sends source from the React studio to a Spring Boot WebFlux API, which by default runs it in a short-lived Docker worker. JavaScript uses the GraalVM Polyglot API; Python runs in a separate GraalPy standalone image. Both return bounded output and status. The backend stores completed execution records in MongoDB so the studio can show history after a page or backend restart.
+The IDE supports JavaScript, Python and Ruby execution: it sends source from the React studio to a Spring Boot WebFlux API, which by default runs it in a short-lived Docker worker. JavaScript and Python also have fixed in-process GraalVM paths. Ruby and arbitrary Java guest source remain outside the in-process provider. Results and bounded status are returned and execution records are stored in MongoDB.
 
 ## 2. Why it exists
 
-Programs written in different languages often need a common host application. This project demonstrates how a Java service can inspect language support, execute guest code behind a process boundary, and present results in a browser. JavaScript and Python are supported through separate Docker workers. Java is the Spring Boot host language, not a supported guest execution language; Ruby is unsupported.
+Programs written in different languages often need a common host application. This project demonstrates how a Java service can inspect language support, execute guest code behind a process boundary, and present results in a browser. JavaScript and Python are supported through Docker and fixed in-process GraalVM paths; Ruby is supported through Docker. Java is the Spring Boot host language, not arbitrary guest source.
 
 ## 3. GraalVM and the Polyglot API
 
@@ -57,7 +57,7 @@ An infrastructure failure is returned as an API error; it is not presented as su
 
 ## 9. Current limitations and future scope
 
-- Java guest source execution and Ruby are unsupported.
+- Java guest source execution is unsupported. Ruby is Docker-only.
 - Docker Engine and both locally built worker images are required to execute both supported languages.
 - No zero-copy performance measurements are available; worker test timings do not establish zero-copy performance.
 - The current setup uses GraalJS 24.1.2 on Oracle JDK 25 with a fallback runtime, not an optimizing GraalVM distribution.
