@@ -31,37 +31,49 @@ public class ContainerExecutionProvider implements ExecutionProvider {
     private final Consumer<String> containerRemover;
     private final String workerImage;
     private final String pythonWorkerImage;
+    private final String rubyWorkerImage;
 
     @Autowired
     public ContainerExecutionProvider(ObjectMapper mapper,
                                       @Value("${polyglotmesh.execution.worker-image}") String workerImage,
-                                      @Value("${polyglotmesh.execution.python-worker-image}") String pythonWorkerImage) {
-        this(mapper, ContainerExecutionProvider::launch, workerImage, pythonWorkerImage,
+                                      @Value("${polyglotmesh.execution.python-worker-image}") String pythonWorkerImage,
+                                      @Value("${polyglotmesh.execution.ruby-worker-image}") String rubyWorkerImage) {
+        this(mapper, ContainerExecutionProvider::launch, workerImage, pythonWorkerImage, rubyWorkerImage,
                 ContainerExecutionProvider::removeContainer);
     }
 
     ContainerExecutionProvider(ObjectMapper mapper, Function<String[], Process> launcher) {
         this(mapper, launcher, "polyglotmesh-js-worker:day5", "polyglotmesh-python-worker:day19",
-                ContainerExecutionProvider::removeContainer);
+                "polyglotmesh-ruby-worker:day20", ContainerExecutionProvider::removeContainer);
     }
 
     ContainerExecutionProvider(ObjectMapper mapper, String workerImage) {
-        this(mapper, workerImage, "polyglotmesh-python-worker:day19");
+        this(mapper, workerImage, "polyglotmesh-python-worker:day19", "polyglotmesh-ruby-worker:day20");
     }
 
     ContainerExecutionProvider(ObjectMapper mapper, Function<String[], Process> launcher,
                                String workerImage, Consumer<String> containerRemover) {
-        this(mapper, launcher, workerImage, "polyglotmesh-python-worker:day19", containerRemover);
+        this(mapper, launcher, workerImage, "polyglotmesh-python-worker:day19",
+                "polyglotmesh-ruby-worker:day20", containerRemover);
     }
 
     ContainerExecutionProvider(ObjectMapper mapper, Function<String[], Process> launcher,
                                String workerImage, String pythonWorkerImage, Consumer<String> containerRemover) {
-        if (workerImage == null || workerImage.isBlank() || pythonWorkerImage == null || pythonWorkerImage.isBlank())
-            throw new IllegalArgumentException("Both worker images must be configured.");
+        this(mapper, launcher, workerImage, pythonWorkerImage, "polyglotmesh-ruby-worker:day20",
+                containerRemover);
+    }
+
+    ContainerExecutionProvider(ObjectMapper mapper, Function<String[], Process> launcher,
+                               String workerImage, String pythonWorkerImage, String rubyWorkerImage,
+                               Consumer<String> containerRemover) {
+        if (workerImage == null || workerImage.isBlank() || pythonWorkerImage == null || pythonWorkerImage.isBlank()
+                || rubyWorkerImage == null || rubyWorkerImage.isBlank())
+            throw new IllegalArgumentException("All worker images must be configured.");
         this.mapper = mapper;
         this.launcher = launcher;
         this.workerImage = workerImage;
         this.pythonWorkerImage = pythonWorkerImage;
+        this.rubyWorkerImage = rubyWorkerImage;
         this.containerRemover = containerRemover;
     }
 
@@ -70,13 +82,14 @@ public class ContainerExecutionProvider implements ExecutionProvider {
         String id = java.util.UUID.randomUUID().toString();
         String containerName = "polyglotmesh-worker-" + id;
         boolean python = "python".equals(language);
-        String image = python ? pythonWorkerImage : workerImage;
+        boolean ruby = "ruby".equals(language);
+        String image = python ? pythonWorkerImage : ruby ? rubyWorkerImage : workerImage;
         var dockerArguments = new ArrayList<String>();
         Collections.addAll(dockerArguments, "docker", "run", "--rm", "-i", "--name=" + containerName,
                 "--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
                 "--memory=128m", "--cpus=0.50", "--pids-limit=32", "--user=65534:65534",
                 "--tmpfs=/tmp:rw,noexec,nosuid,size=16m");
-        if (!python) {
+        if ("javascript".equals(language) || "js".equals(language)) {
             dockerArguments.add("--tmpfs=/graal-cache:rw,exec,nosuid,nodev,size=32m,uid=65534,gid=65534,mode=0700");
         }
         dockerArguments.add(image);
@@ -166,11 +179,14 @@ public class ContainerExecutionProvider implements ExecutionProvider {
                 && language.equals(response.language())
                 && response.status() != null
                 && response.output() != null
+                && (response.stderr() == null || response.stderr().length() <= ExecutionService.MAX_OUTPUT_BYTES + 64)
                 && response.executionTimeMs() >= 0;
     }
 
     private static String languageName(String language) {
-        return "python".equals(language) ? "Python" : "JavaScript";
+        if ("python".equals(language)) return "Python";
+        if ("ruby".equals(language)) return "Ruby";
+        return "JavaScript";
     }
 
     private static void discard(InputStream stream) {

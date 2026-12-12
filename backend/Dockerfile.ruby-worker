@@ -1,0 +1,5 @@
+FROM ruby:3.3.7-slim@sha256:696f37b3cd55288b5127850e3eeae67dd20595ab77a6724f7bb05baa8c6b4878
+WORKDIR /app
+COPY backend/src/main/ruby/worker.rb /app/worker.rb
+USER 65534:65534
+ENTRYPOINT ["ruby", "/app/worker.rb"]

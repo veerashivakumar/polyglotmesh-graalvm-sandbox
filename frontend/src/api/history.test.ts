@@ -20,4 +20,26 @@ describe('execution history API', () => {
     await expect(fetchExecutionHistory()).rejects.toThrow('Execution history storage is unavailable.');
     fetcher.mockRestore();
   });
+
+  it('distinguishes an empty history from a storage outage', async () => {
+    const empty = { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 };
+    await expect(fetchExecutionHistory(0, 20, async () => response(empty))).resolves.toEqual(empty);
+    await expect(fetchExecutionHistory(0, 20, async () => response({
+      message: 'Execution history storage is unavailable; the execution result was not confirmed as saved.',
+    }, 503))).rejects.toThrow('Execution history storage is unavailable');
+  });
+
+  it('stops waiting and reports a retryable error when the history request times out', async () => {
+    vi.useFakeTimers();
+    try {
+      const request = fetchExecutionHistory(0, 20, (_input, init) => new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+      }));
+      const rejected = expect(request).rejects.toThrow('timed out');
+      await vi.advanceTimersByTimeAsync(10_000);
+      await rejected;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

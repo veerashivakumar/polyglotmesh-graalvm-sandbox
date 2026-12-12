@@ -4,6 +4,7 @@ import { RuntimeCapabilitiesPanel, type CapabilityViewState } from './RuntimeCap
 import { languageAvailabilityLabel } from './languageAvailability';
 import { StudioCanvas } from './StudioCanvas';
 import { DatabaseIntegration } from './DatabaseIntegration';
+import { fetchBenchmarkComparison, type BenchmarkReport, type BenchmarkSample } from './api/benchmark';
 const CrystalCanvas = lazy(() => import('./CrystalCanvas').then((module) => ({ default: module.CrystalCanvas })));
 
 type WindowKey = 'hub' | 'ide' | 'security' | 'benchmark' | 'database';
@@ -26,6 +27,17 @@ export default function App() {
   const [crystalPulse, setCrystalPulse] = useState(0);
   const [quickCode, setQuickCode] = useState('console.log(\"Hello PolyglotMesh\");');
   const [dispatchedCode, setDispatchedCode] = useState<string | undefined>();
+  const [dispatchedLanguage, setDispatchedLanguage] = useState<'javascript' | 'python' | 'ruby'>('javascript');
+  const [benchmark, setBenchmark] = useState<BenchmarkReport>();
+  const [benchmarkLoading, setBenchmarkLoading] = useState(false);
+  const [benchmarkError, setBenchmarkError] = useState('');
+
+  const loadBenchmark = useCallback(async () => {
+    setBenchmarkLoading(true); setBenchmarkError('');
+    try { setBenchmark(await fetchBenchmarkComparison()); }
+    catch (error) { setBenchmarkError(error instanceof Error ? error.message : 'Benchmark request failed.'); }
+    finally { setBenchmarkLoading(false); }
+  }, []);
 
   const checkConnection = useCallback(async () => {
     setConnection('checking'); setDetail('');
@@ -35,53 +47,11 @@ export default function App() {
   }, []);
   useEffect(() => { void checkConnection(); }, [checkConnection]);
   const checkRuntime = useCallback(async () => {
-    setRuntimeState('checking'); setRuntimeError('');
+    setRuntimeState('checking'); setRuntimeError(''); setCapabilities(undefined);
     try { const result = await fetchRuntimeCapabilities(); setCapabilities(result); setRuntimeState(result.status === 'INITIALIZED' ? 'ready' : 'unavailable'); }
     catch (error) { setRuntimeState('failed'); setRuntimeError(error instanceof ApiError ? error.message : 'Unexpected runtime response.'); }
   }, []);
   useEffect(() => { void checkRuntime(); }, [checkRuntime]);
-  useEffect(() => {
-    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (motionPreference.matches) return;
-    const timers = new Map<number, HTMLElement>();
-    const ripple = (event: PointerEvent) => {
-      const ring = document.createElement('span');
-      ring.className = 'pastel-ripple';
-      ring.style.left = `${event.clientX}px`;
-      ring.style.top = `${event.clientY}px`;
-      document.body.appendChild(ring);
-      const timer = window.setTimeout(() => { ring.remove(); timers.delete(timer); }, 900);
-      timers.set(timer, ring);
-    };
-    document.addEventListener('pointerdown', ripple);
-    const cards = Array.from(document.querySelectorAll<HTMLElement>('.pm-tilt-card'));
-    const moves = new Map<HTMLElement, (event: PointerEvent) => void>();
-    const leaves = new Map<HTMLElement, () => void>();
-    cards.forEach((card) => {
-      const move = (event: PointerEvent) => {
-        const rect = card.getBoundingClientRect();
-        const x = event.clientX - rect.left, y = event.clientY - rect.top;
-        const rotateX = ((y - rect.height / 2) / (rect.height / 2)) * -2.7;
-        const rotateY = ((x - rect.width / 2) / (rect.width / 2)) * 2.7;
-        card.style.setProperty('--mouse-x', `${x}px`);
-        card.style.setProperty('--mouse-y', `${y}px`);
-        card.style.transform = `perspective(900px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.006,1.006,1.006)`;
-      };
-      const leave = () => { card.style.transform = 'perspective(900px) rotateX(0deg) rotateY(0deg) scale3d(1,1,1)'; };
-      card.addEventListener('pointermove', move);
-      card.addEventListener('pointerleave', leave);
-      moves.set(card, move); leaves.set(card, leave);
-    });
-    return () => {
-      document.removeEventListener('pointerdown', ripple);
-      timers.forEach((ring, timer) => { window.clearTimeout(timer); ring.remove(); });
-      cards.forEach((card) => {
-        const move = moves.get(card), leave = leaves.get(card);
-        if (move) card.removeEventListener('pointermove', move);
-        if (leave) card.removeEventListener('pointerleave', leave);
-      });
-    };
-  }, [active]);
   function navigate(key: WindowKey) {
     const next = windows.findIndex((item) => item.key === key), prev = windows.findIndex((item) => item.key === active);
     setDirection(next >= prev ? 'forward' : 'backward'); setActive(key); setCrystalPulse((pulse) => pulse + 1);
@@ -100,7 +70,7 @@ export default function App() {
       </div>
       <div className="pm-profile"><div className="pm-avatar">VS</div><div><b>Veera Shiva Kumar</b><small>Associate L1 | Java Intern</small></div><footer>INFOTACT SOLUTIONS <strong>ITS/JD/1350</strong></footer></div>
     </aside>
-    <main className="pm-main"><header className="pm-header"><div><small>WINDOW 0{windows.findIndex(x => x.key === active) + 1} / 05</small><h1>{windowTitles[windows.findIndex(x => x.key === active)]}</h1></div><div className={`pm-health ${connection}`}><i />{backendLabel}<button onClick={() => {void checkConnection(); void checkRuntime();}} disabled={connection === 'checking'} aria-label="Refresh backend and runtime">R</button></div></header>
+    <main className="pm-main"><header className="pm-header"><div><small>WINDOW 0{windows.findIndex(x => x.key === active) + 1} / 05</small><h1>{windowTitles[windows.findIndex(x => x.key === active)]}</h1></div><div className={`pm-health ${connection}`}><i />{backendLabel}<button onClick={() => {void checkConnection(); void checkRuntime();}} disabled={connection === 'checking' || runtimeState === 'checking'} aria-label="Refresh backend and runtime">R</button></div></header>
       <div key={active} className={`pm-screen pm-slide-${direction}`}>
         {active === 'hub' && <>
           <section className="pm-hero">
@@ -112,27 +82,27 @@ export default function App() {
             </div>
             <div className="pm-hero-copy">
               <span className="pm-eyebrow">DEVELOPER RUNTIME STUDIO</span>
-              <h2>Welcome, Veera!</h2>
+              <h2>Welcome, shiva!</h2>
               <p>One host. Multiple languages. A single connected workspace.</p>
               <div className="pm-statusline"><span className={connection}>{connection === 'connected' ? '*' : 'o'} {backendLabel}</span><span>{checkedAt ? `Checked ${checkedAt}` : detail}</span></div>
-              <div className="pm-hub-actions"><button className="pm-primary" onClick={() => navigate('ide')}>Open Polyglot IDE <b>{'>'}</b></button><button className="pm-secondary" onClick={() => {void checkConnection(); void checkRuntime();}}>Refresh runtime</button></div>
+              <div className="pm-hub-actions"><button className="pm-primary" onClick={() => navigate('ide')}>Open Polyglot IDE <b>{'>'}</b></button><button className="pm-secondary" onClick={() => {void checkConnection(); void checkRuntime();}} disabled={runtimeState === 'checking'}>Refresh runtime</button></div>
             </div>
           </section>
           <section className="pm-panel pm-capabilities" aria-label="Live runtime capabilities">
             <div className="pm-section-heading"><div><span className="pm-eyebrow">LIVE BACKEND RUNTIME</span><h2>Runtime capabilities</h2></div></div>
-            <RuntimeCapabilitiesPanel state={runtimeState} capabilities={capabilities} error={runtimeError}/>
+            <RuntimeCapabilitiesPanel state={runtimeState} capabilities={capabilities} error={runtimeError} onRetry={() => void checkRuntime()}/>
           </section>
           <HubLaunchTiles onNavigate={navigate}/>
           <section className="pm-dispatch pm-tilt-card">
             <div className="pm-dispatch-label"><span className="pm-eyebrow">QUICK COMMAND DISPATCH</span><p>Load a JavaScript snippet into the execution workspace.</p></div>
-            <div className="pm-dispatch-row"><input aria-label="Quick command source" value={quickCode} onChange={(event) => setQuickCode(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { setDispatchedCode(quickCode); navigate('ide'); } }}/><button className="pm-primary" onClick={() => { setDispatchedCode(quickCode); navigate('ide'); }}>OPEN IN IDE</button></div>
+            <div className="pm-dispatch-row"><input aria-label="Quick command source" value={quickCode} onChange={(event) => setQuickCode(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { setDispatchedLanguage('javascript'); setDispatchedCode(quickCode); navigate('ide'); } }}/><button className="pm-primary" onClick={() => { setDispatchedLanguage('javascript'); setDispatchedCode(quickCode); navigate('ide'); }}>OPEN IN IDE</button></div>
           </section>
         </>}
-        {active === 'ide' && <div className="pm-page-panel pm-tilt-card"><div className="pm-section-heading"><div><span className="pm-eyebrow">JAVA HOST | ISOLATED GUESTS</span><h2>Polyglot IDE</h2></div><span className="pm-pill ready">API EXECUTION</span></div><p className="pm-copy">Edit a JavaScript or Python snippet and run it in its isolated worker. Other languages remain unavailable until their workers are implemented and verified.</p><StudioCanvas initialCode={dispatchedCode} availableLanguages={capabilities?.languages.filter((item) => item.status === 'AVAILABLE').map((item) => item.id) ?? []}/></div>}
-        {active === 'security' && <><section className="pm-page-panel pm-tilt-card"><div className="pm-section-heading"><div><span className="pm-eyebrow">EXECUTION BOUNDARIES</span><h2>Sandbox Isolation</h2></div><span className="pm-pill ready">DOCKER DEFAULT</span></div><p className="pm-copy">The production execution provider starts a one-shot Docker worker. The API process's in-process GraalVM context is a separate development option and does not provide an OS isolation boundary.</p><div className="pm-flow"><div><span>01</span><b>Spring API</b><small>Validates request | 20s deadline</small></div><i>{'>'}</i><div><span>02</span><b>Docker worker</b><small>One-shot container | no network</small></div><i>{'>'}</i><div><span>03</span><b>Isolated guest runtime</b><small>GraalJS context or GraalPy standalone</small></div></div><div className="pm-policy-grid">{[['Read-only root filesystem','Configured on Docker worker'],['Non-root user (UID 65534)','Configured on Docker worker'],['Dropped Linux capabilities','Configured on Docker worker'],['No-new-privileges','Configured on Docker worker'],['Memory / CPU / process limits','128 MiB | 0.5 CPU | 32 PIDs'],['Temporary filesystems','16 MiB /tmp; JavaScript-only 32 MiB cache'],['Network access','Docker network disabled'],['Timeout handling','20 second worker deadline']].map(([a,b])=><article key={a}><span className="pm-check">OK</span><div><b>{a}</b><small>{b}</small></div></article>)}</div><div className="pm-warning"><b>Two different boundaries</b><p>Docker mode supplies a separate OS process and container controls. <code>EXECUTION_PROVIDER=in-process</code> only restricts a GraalVM Context; it is not equivalent to Docker isolation.</p></div><p className="pm-honest-note">Configuration details are documented in docs/architecture.md.</p></section>
+        {active === 'ide' && <div className="pm-page-panel pm-tilt-card"><div className="pm-section-heading"><div><span className="pm-eyebrow">JAVA HOST | ISOLATED GUESTS</span><h2>Polyglot IDE</h2></div><span className="pm-pill ready">API EXECUTION</span></div><p className="pm-copy">Edit JavaScript, Python, or Ruby source and run it only when its isolated worker reports available. Java remains the host language.</p><StudioCanvas initialCode={dispatchedCode} initialLanguage={dispatchedLanguage} availableLanguages={capabilities?.languages.filter((item) => item.status === 'AVAILABLE').map((item) => item.id) ?? []}/></div>}
+        {active === 'security' && <><section className="pm-page-panel pm-tilt-card"><div className="pm-section-heading"><div><span className="pm-eyebrow">EXECUTION BOUNDARIES</span><h2>Sandbox Isolation</h2></div><span className="pm-pill ready">DOCKER DEFAULT</span></div><p className="pm-copy">The production execution provider starts a one-shot Docker worker. The API process's in-process GraalVM context is a separate development option and does not provide an OS isolation boundary.</p><div className="pm-flow"><div><span>01</span><b>Spring API</b><small>Validates request | 20s deadline</small></div><i>{'>'}</i><div><span>02</span><b>Docker worker</b><small>One-shot container | no network</small></div><i>{'>'}</i><div><span>03</span><b>Isolated guest runtime</b><small>Language-specific worker (JavaScript, Python, or Ruby)</small></div></div><div className="pm-policy-grid">{[['Read-only root filesystem','Configured on Docker worker'],['Non-root user (UID 65534)','Configured on Docker worker'],['Dropped Linux capabilities','Configured on Docker worker'],['No-new-privileges','Configured on Docker worker'],['Memory / CPU / process limits','128 MiB | 0.5 CPU | 32 PIDs'],['Temporary filesystems','16 MiB /tmp; JavaScript-only 32 MiB cache'],['Network access','Docker network disabled'],['Timeout handling','20 second worker deadline']].map(([a,b])=><article key={a}><span className="pm-check">OK</span><div><b>{a}</b><small>{b}</small></div></article>)}</div><div className="pm-warning"><b>Two different boundaries</b><p>Docker mode supplies a separate OS process and container controls. <code>EXECUTION_PROVIDER=in-process</code> only restricts a GraalVM Context; it is not equivalent to Docker isolation.</p></div><p className="pm-honest-note">Configuration details are documented in docs/architecture.md.</p></section>
           <section className="pm-page-panel pm-tilt-card"><div className="pm-section-heading"><div><span className="pm-eyebrow">POLICY VIEW</span><h2>Host access controls</h2></div></div><div className="pm-policy-controls">{[['Host filesystem I/O','No host mounts; Python may read files baked into its image'],['Outbound network sockets','Docker worker network is disabled']].map(([name, status])=><div key={name} className="pm-toggle-row"><span><b>{name}</b><small>{status}</small></span><span className="pm-switch on">RESTRICTED</span></div>)}</div><p className="pm-honest-note">These are read-only architecture annotations from the current implementation. They do not change runtime security configuration.</p></section></>}
-        {active === 'benchmark' && <section className="pm-page-panel pm-tilt-card"><div className="pm-section-heading"><div><span className="pm-eyebrow">MEASUREMENTS</span><h2>Zero-Copy Audit</h2></div><span className="pm-pill unavailable">NOT MEASURED</span></div><div className="pm-audit-art"><div className="pm-data-node">Java<br/><small>host object</small></div><div className="pm-dashed-arrow">-&gt;<small>bridge path not benchmarked</small></div><div className="pm-data-node purple">Guest<br/><small>isolated runtime</small></div></div><div className="pm-warning"><b>No benchmark evidence is available</b><p>This project has no benchmark endpoint or measured comparison for zero-copy behavior, serialization cost, latency, or memory. The reference's randomized values are intentionally not shown as results.</p></div><div className="pm-metric-grid">{[['Zero-copy proof','Unavailable'],['Latency comparison','Unmeasured'],['Memory measurements','Unavailable'],['Benchmark dataset','None configured']].map(([a,b])=><article key={a}><small>{a}</small><b>{b}</b></article>)}</div><p className="pm-honest-note">The API's execution duration is not total HTTP latency: JavaScript includes context setup/cleanup, while Python reports source evaluation time. Neither is an isolated language or zero-copy benchmark.</p></section>}
-        {active === 'database' && <DatabaseIntegration onOpenIde={() => navigate('ide')}/>}
+        {active === 'benchmark' && <section className="pm-page-panel pm-tilt-card"><div className="pm-section-heading"><div><span className="pm-eyebrow">MEASUREMENTS</span><h2>Zero-Copy Audit</h2></div><span className={`pm-pill ${benchmark ? 'ready' : 'unavailable'}`}>{benchmark ? 'MEASURED' : 'NOT MEASURED'}</span></div><div className="pm-audit-art"><div className="pm-data-node">Java<br/><small>host object</small></div><div className="pm-dashed-arrow">-&gt;<small>measured latency, not copying</small></div><div className="pm-data-node purple">Guest<br/><small>runtime provider</small></div></div><div className="pm-warning"><b>Zero-copy proof remains unavailable</b><p>Latency is measured only. The demonstration does not claim that Java and GraalPy share memory without bridge or serialization cost.</p></div><button className="pm-primary" type="button" disabled={benchmarkLoading} onClick={() => void loadBenchmark()}>{benchmarkLoading ? 'MEASURING...' : 'RUN REAL COMPARISON'}</button>{benchmarkError && <p role="alert">{benchmarkError}</p>}<BenchmarkResults benchmark={benchmark}/><p className="pm-honest-note">{benchmark?.methodology ?? 'The API compares equivalent JavaScript operations only when the benchmark is run.'}</p></section>}
+        {active === 'database' && <DatabaseIntegration onOpenIde={() => navigate('ide')} onLoadScript={(language, code) => { setDispatchedLanguage(language); setDispatchedCode(code); navigate('ide'); }}/>}
       </div>
       <footer className="pm-footer"><span>POLYGLOTMESH <i/> GRAALVM RUNTIME STUDIO</span><span>DAY 10 | MID-REVIEW WORKSPACE <b>*</b></span></footer>
     </main>
@@ -148,4 +118,17 @@ function HubLaunchTiles({ onNavigate }: { onNavigate: (key: WindowKey) => void }
     { key: 'database', title: 'Database Integration', description: 'Inspect the MongoDB to host to guest flow.', icon: 'DB', tone: 'sky' },
   ];
   return <div className="pm-hub-cards">{cards.map((card) => <button type="button" key={card.key} className={`pm-launch-card pm-tilt-card ${card.tone}`} onClick={() => onNavigate(card.key)}><span className="pm-launch-icon">{card.icon}</span><b>{card.title}</b><small>{card.description}</small><span className="pm-launch-arrow">OPEN WINDOW</span></button>)}</div>;
+}
+
+function BenchmarkResults({ benchmark }: { benchmark?: BenchmarkReport }) {
+  if (!benchmark) return <p className="pm-honest-note">No benchmark result has been requested yet.</p>;
+  const renderSample = (title: string, sample: BenchmarkSample) => <article><small>{title}</small><b>{sample.status}</b>{sample.diagnostic && <p>{sample.diagnostic}</p>}<MetricLine label="Total median" value={sample.totalRequest?.medianMs}/><MetricLine label="Total p95" value={sample.totalRequest?.p95Ms}/><MetricLine label="Guest median" value={sample.guestExecution?.medianMs}/><MetricLine label="Cold start" value={sample.coldStartMs}/></article>;
+  return <>
+    <p className="pm-honest-note">{benchmark.warmupIterations} warm-up iterations · {benchmark.measuredIterations} measured iterations · operation <code>{benchmark.operation}</code></p>
+    <div className="pm-metric-grid">{renderSample('In-process GraalVM', benchmark.inProcess)}{renderSample('Docker worker', benchmark.dockerWorker)}{renderSample('Loopback HTTP baseline', benchmark.traditionalRest)}</div>
+  </>;
+}
+
+function MetricLine({ label, value }: { label: string; value?: number | null }) {
+  return <p>{label}: <b>{value == null ? 'N/A' : `${value.toFixed(2)} ms`}</b></p>;
 }

@@ -19,6 +19,7 @@ export interface RuntimeCapabilities {
   status: RuntimeStatus;
   runtimeVersion: string | null;
   hostJavaVersion: string;
+  executionProvider?: 'docker' | 'in-process';
   languages: LanguageCapability[];
   diagnostic: string | null;
 }
@@ -79,7 +80,12 @@ export async function fetchRuntimeCapabilities(fetcher: typeof fetch = fetch): P
         signal: controller.signal,
       });
     } catch {
-      throw new ApiError('Runtime capabilities could not be reached.', 'unavailable');
+      throw new ApiError(
+        controller.signal.aborted
+          ? 'The runtime capability request timed out. Backend health is checked separately; retry the capability request.'
+          : 'The runtime capability endpoint could not be reached. The backend health endpoint may still be available.',
+        'unavailable',
+      );
     }
 
     if (!response.ok) throw new ApiError(`The backend returned HTTP ${response.status}.`, 'unavailable');
@@ -116,6 +122,7 @@ function isRuntimeCapabilities(value: unknown): value is RuntimeCapabilities {
       || (response.status !== 'INITIALIZED' && response.status !== 'UNAVAILABLE')
       || !(typeof response.runtimeVersion === 'string' || response.runtimeVersion === null)
       || typeof response.hostJavaVersion !== 'string'
+      || !(response.executionProvider === undefined || response.executionProvider === 'docker' || response.executionProvider === 'in-process')
       || !(typeof response.diagnostic === 'string' || response.diagnostic === null)
       || !Array.isArray(response.languages)) return false;
 

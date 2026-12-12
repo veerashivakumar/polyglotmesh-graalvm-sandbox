@@ -20,17 +20,23 @@ public class RuntimeCapabilitiesService {
 
     public RuntimeCapabilities capabilities() {
         RuntimeCapabilities snapshot = runtimeService.capabilities();
-        if (snapshot.status() != RuntimeCapabilities.RuntimeStatus.INITIALIZED) {
-            return snapshot;
-        }
-        var languages = snapshot.languages().stream().map(this::verifyLanguage).toList();
+        var candidates = executionProvider.inProcess()
+                ? snapshot.languages().stream()
+                : snapshot.languages().parallelStream();
+        var languages = candidates
+                .map(language -> executionProvider.inProcess()
+                        && (snapshot.status() != RuntimeCapabilities.RuntimeStatus.INITIALIZED
+                        || language.status() != LanguageCapability.Status.AVAILABLE)
+                        ? language
+                        : verifyLanguage(language))
+                .toList();
         return new RuntimeCapabilities(snapshot.runtimeName(), snapshot.status(), snapshot.runtimeVersion(),
-                snapshot.hostJavaVersion(), languages, snapshot.diagnostic());
+                snapshot.hostJavaVersion(), executionProvider.inProcess() ? "in-process" : "docker",
+                languages, snapshot.diagnostic());
     }
 
     private LanguageCapability verifyLanguage(LanguageCapability language) {
-        if (language.status() != LanguageCapability.Status.AVAILABLE
-                && !("python".equals(language.id()) && language.status() == LanguageCapability.Status.NOT_INSTALLED)) {
+        if (!"js".equals(language.id()) && !"python".equals(language.id()) && !"ruby".equals(language.id())) {
             return language;
         }
         String executionLanguage;
@@ -45,6 +51,11 @@ public class RuntimeCapabilitiesService {
             case "python" -> {
                 executionLanguage = "python";
                 source = "print(1)";
+                expectedOutput = "1";
+            }
+            case "ruby" -> {
+                executionLanguage = "ruby";
+                source = "puts 1";
                 expectedOutput = "1";
             }
             default -> {

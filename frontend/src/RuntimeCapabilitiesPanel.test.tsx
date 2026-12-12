@@ -32,8 +32,9 @@ describe('RuntimeCapabilitiesPanel', () => {
     }} />);
     expect(unavailable).toContain('Polyglot runtime unavailable');
     expect(unavailable).toContain('NOT CHECKED');
-    const failed = renderToStaticMarkup(<RuntimeCapabilitiesPanel state="failed" error="Backend could not be reached." />);
+    const failed = renderToStaticMarkup(<RuntimeCapabilitiesPanel state="failed" error="Backend could not be reached." onRetry={() => {}} />);
     expect(failed).toContain('Capability request failed');
     expect(failed).toContain('Backend could not be reached.');
+    expect(failed).toContain('Retry capability request');
   });
 });

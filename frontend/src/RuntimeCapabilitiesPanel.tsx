@@ -4,10 +4,11 @@ export type CapabilityViewState = 'checking' | 'ready' | 'unavailable' | 'failed
 
 const languageIds = ['js', 'python', 'ruby'] as const;
 
-export function RuntimeCapabilitiesPanel({ state, capabilities, error }: {
+export function RuntimeCapabilitiesPanel({ state, capabilities, error, onRetry }: {
   state: CapabilityViewState;
   capabilities?: RuntimeCapabilities;
   error?: string;
+  onRetry?: () => void;
 }) {
   const runtimeLabel = {
     checking: 'Checking polyglot runtime',
@@ -19,10 +20,11 @@ export function RuntimeCapabilitiesPanel({ state, capabilities, error }: {
 
   return (
     <>
-      <div className={`runtime-status runtime-${state}`} role="status" aria-live="polite">
+      <div className={`runtime-status runtime-${state}`} role={state === 'failed' ? 'alert' : 'status'} aria-live={state === 'failed' ? 'assertive' : 'polite'}>
         <strong>{runtimeLabel}</strong>
-        {capabilities && <small>{capabilities.runtimeName} {capabilities.runtimeVersion ?? ''} | Java {capabilities.hostJavaVersion}</small>}
+        {capabilities && <small>{capabilities.runtimeName} {capabilities.runtimeVersion ?? ''} | Java {capabilities.hostJavaVersion} | Provider: {capabilities.executionProvider ?? 'not reported'}</small>}
         {(error || capabilities?.diagnostic) && <small>{error || capabilities?.diagnostic}</small>}
+        {state === 'failed' && onRetry && <button type="button" onClick={onRetry}>Retry capability request</button>}
       </div>
       <div className="language-grid">
         {languageIds.map((id, index) => <LanguageCard key={id} id={id} number={index + 1} language={languageById.get(id)} loading={state === 'checking'} />)}
@@ -45,7 +47,7 @@ function LanguageCard({ id, number, language, loading }: {
       : language?.status === 'NOT_CHECKED' ? 'NOT CHECKED' : 'NOT INSTALLED';
 
   return (
-    <article className="language-card">
+    <article className="language-card" data-language={id}>
       <span className="language-number">0{number}</span><span className={`language-icon ${iconClasses[id]}`}>{icons[id]}</span>
       <h3>{labels[id]}</h3>
       <p>{language?.diagnostic || (language?.status === 'AVAILABLE' ? 'Installed and initialized by the runtime.' : language ? 'Detected from the live runtime.' : 'Not reported by the runtime.')}</p>

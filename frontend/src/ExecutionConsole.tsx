@@ -73,6 +73,10 @@ export function ExecutionConsole({ running, error, result, status, onCopy, onCle
         <h3>OUTPUT</h3>
         <pre aria-label="Execution output">{result.output || '(No output was returned.)'}</pre>
       </div>
+      {result.stderr && <div className="result-section">
+        <h3>STANDARD ERROR</h3>
+        <pre aria-label="Execution standard error">{result.stderr}</pre>
+      </div>}
       {result.error && <div className="result-error" role="alert"><h3>ERROR DETAILS</h3><pre>{result.error}</pre></div>}
       {result.executionId && <details className="result-details">
         <summary>Execution details</summary>

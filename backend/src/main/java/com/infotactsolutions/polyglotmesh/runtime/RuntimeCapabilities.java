@@ -7,6 +7,7 @@ public record RuntimeCapabilities(
         RuntimeStatus status,
         String runtimeVersion,
         String hostJavaVersion,
+        String executionProvider,
         List<LanguageCapability> languages,
         String diagnostic) {
     public enum RuntimeStatus {

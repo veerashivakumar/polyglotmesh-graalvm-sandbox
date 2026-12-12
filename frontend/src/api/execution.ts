@@ -5,6 +5,7 @@ export interface ExecutionResponse {
   status: 'SUCCESS' | 'ERROR';
   output: string;
   error: string | null;
+  stderr?: string | null;
   executionTimeMs: number;
 }
 
@@ -46,7 +47,9 @@ export async function executeCode(request: ExecutionRequest, fetcher: typeof fet
   try { data = await response.json(); } catch { throw new ExecutionApiError('The backend returned an unexpected response.', response.status, 'unexpected-response'); }
   if (!response.ok) {
     const backendMessage = isRecord(data) && typeof data.message === 'string' ? data.message : '';
-    const languageName = request.language === 'python' ? 'Python' : 'JavaScript';
+    const languageName = request.language === 'python' ? 'Python'
+      : request.language === 'ruby' ? 'Ruby'
+      : 'JavaScript';
     if (response.status === 504) throw new ExecutionApiError(`${languageName} execution exceeded the worker time limit.`, response.status, 'timeout');
     if (response.status === 503 && backendMessage.toLowerCase().includes('runtime')) {
       throw new ExecutionApiError(`The ${languageName} runtime is unavailable.`, response.status, 'runtime-unavailable');
@@ -63,13 +66,18 @@ export async function executeCode(request: ExecutionRequest, fetcher: typeof fet
     const message = backendMessage || `The backend rejected the execution request (HTTP ${response.status}).`;
     throw new ExecutionApiError(message, response.status, 'request-rejected');
   }
-  if (!isExecutionResponse(data)) throw new ExecutionApiError('The execution response did not match the API contract.', response.status, 'unexpected-response');
+  if (!isExecutionResponse(data) ||
+      data.language !== (request.language === 'js' ? 'javascript' : request.language)) {
+    throw new ExecutionApiError('The execution response did not match the API contract.', response.status, 'unexpected-response');
+  }
   return data;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object'; }
 function isExecutionResponse(value: unknown): value is ExecutionResponse {
-  return isRecord(value) && typeof value.executionId === 'string' && (value.language === 'javascript' || value.language === 'python')
+  return isRecord(value) && typeof value.executionId === 'string' && (value.language === 'javascript' || value.language === 'python' || value.language === 'ruby')
     && (value.status === 'SUCCESS' || value.status === 'ERROR') && typeof value.output === 'string'
-    && (typeof value.error === 'string' || value.error === null) && typeof value.executionTimeMs === 'number';
+    && (typeof value.error === 'string' || value.error === null)
+    && (value.stderr === undefined || typeof value.stderr === 'string' || value.stderr === null)
+    && typeof value.executionTimeMs === 'number';
 }

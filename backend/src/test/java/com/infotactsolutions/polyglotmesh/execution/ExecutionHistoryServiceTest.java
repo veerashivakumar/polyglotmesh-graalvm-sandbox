@@ -41,6 +41,19 @@ class ExecutionHistoryServiceTest {
         assertThat(saved.getValue().output()).isEqualTo("42");
     }
 
+    @Test void persistsRubyStandardErrorSeparatelyFromOutput() {
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        var response = new ExecutionResponse(RECORD_ID, "ruby", ExecutionResponse.Status.SUCCESS,
+                "visible output", null, "diagnostic output", 8);
+
+        service.save(response, "puts 'visible output'; warn 'diagnostic output'");
+
+        var saved = org.mockito.ArgumentCaptor.forClass(ExecutionRecord.class);
+        verify(repository).save(saved.capture());
+        assertThat(saved.getValue().output()).isEqualTo("visible output");
+        assertThat(saved.getValue().stderr()).isEqualTo("diagnostic output");
+    }
+
     @Test void doesNotHideMongoWriteFailure() {
         when(repository.save(any())).thenThrow(new IllegalStateException("mongo offline"));
         assertThatThrownBy(() -> service.save(new ExecutionResponse(RECORD_ID, "javascript", ExecutionResponse.Status.SUCCESS, "1", null, 1), "1"))
@@ -61,7 +74,11 @@ class ExecutionHistoryServiceTest {
     @Test void rejectsInvalidPageSizeAndMapsStorageOutage() {
         assertThatThrownBy(() -> service.list(-1, 20)).isInstanceOf(ResponseStatusException.class);
         when(repository.findAll(any(PageRequest.class))).thenThrow(new IllegalStateException("mongo offline"));
-        assertThatThrownBy(() -> service.list(0, 20)).isInstanceOf(ResponseStatusException.class).hasMessageContaining("storage is unavailable");
+        assertThatThrownBy(() -> service.list(0, 20))
+                .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
+                    assertThat(exception.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE);
+                    assertThat(exception).hasMessageContaining("storage is unavailable");
+                });
     }
 
     @Test void mapsIndividualRecordReadFailureToUnavailable() {

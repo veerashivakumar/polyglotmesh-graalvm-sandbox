@@ -1,6 +1,6 @@
 # PolyglotMesh mid-review demonstration
 
-Historical note: the dated Day 13–15 verification records below describe the JavaScript-only state at that time. The current Day 19 implementation supports JavaScript and Python through separate workers. Java is the Spring Boot host language, not a supported guest execution language; Ruby is unsupported. Current runtime details and build steps are in [architecture.md](architecture.md) and [api.md](api.md).
+Historical note: the dated Day 13–15 verification records below describe earlier implementation states. The current implementation supports JavaScript, Python and Ruby Docker workers, same-JVM GraalPy interoperability for fixed approved workflows, and named MongoDB scripts. Java remains the host and arbitrary Java guest source is unsupported. Current runtime details and build steps are in [architecture.md](architecture.md) and [api.md](api.md).
 
 ## 5–8 minute reviewer walkthrough
 

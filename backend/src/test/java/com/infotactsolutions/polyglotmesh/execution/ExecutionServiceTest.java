@@ -43,13 +43,12 @@ class ExecutionServiceTest {
         assertThatThrownBy(() -> service.execute(null, "1")).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(() -> service.execute("java", "System.out.println(1)"))
                 .isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(() -> service.execute("ruby", "puts 'no'")).isInstanceOf(ResponseStatusException.class);
     }
 
-    @Test void inProcessProviderRejectsPythonBecauseItIsNotInstalledInTheHostEngine() {
-        assertThatThrownBy(() -> service.execute("python", "print(1)"))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("python runtime is unavailable");
+    @Test void inProcessProviderExecutesPythonWhenGraalPyIsInstalled() {
+        var result = service.execute("python", "print(6 * 7)");
+        assertThat(result.status()).isEqualTo(ExecutionResponse.Status.SUCCESS);
+        assertThat(result.output()).contains("42");
     }
 
     @Test void sendsPythonToTheIsolatedProviderAndReturnsItsExecutionResponse() {

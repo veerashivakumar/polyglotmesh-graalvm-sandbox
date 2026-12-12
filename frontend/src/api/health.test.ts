@@ -61,4 +61,21 @@ describe('fetchRuntimeCapabilities', () => {
     await expect(fetchRuntimeCapabilities(async () => new Response(JSON.stringify({ status: 'INITIALIZED' }), { status: 200 })))
       .rejects.toMatchObject({ kind: 'unexpected' });
   });
+
+  it('reports capability timeouts as a retryable capability failure, not a backend health failure', async () => {
+    vi.useFakeTimers();
+    try {
+      const request = fetchRuntimeCapabilities((_input, init) => new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+      }));
+      const rejected = expect(request).rejects.toMatchObject({
+        kind: 'unavailable',
+        message: expect.stringContaining('Backend health is checked separately'),
+      });
+      await vi.advanceTimersByTimeAsync(30_000);
+      await rejected;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -49,6 +49,7 @@ public class PolyglotRuntimeService {
                     RuntimeCapabilities.RuntimeStatus.INITIALIZED,
                     engine.getVersion(),
                     System.getProperty("java.version", "unknown"),
+                    null,
                     languages,
                     null);
         } catch (Exception | LinkageError | InternalError exception) {
@@ -59,6 +60,7 @@ public class PolyglotRuntimeService {
                     RuntimeCapabilities.RuntimeStatus.UNAVAILABLE,
                     null,
                     System.getProperty("java.version", "unknown"),
+                    null,
                     CANDIDATE_LANGUAGES.entrySet().stream()
                             .map(entry -> new LanguageCapability(
                                     entry.getKey(), entry.getValue(), LanguageCapability.Status.NOT_CHECKED,

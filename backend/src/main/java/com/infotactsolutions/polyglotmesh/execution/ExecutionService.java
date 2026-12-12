@@ -29,8 +29,8 @@ public class ExecutionService {
     }
 
     public ExecutionResponse execute(String language, String code) {
-        if (!"javascript".equals(language) && !"js".equals(language) && !"python".equals(language))
-            throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Only JavaScript and Python execution are supported.");
+        if (!"javascript".equals(language) && !"js".equals(language) && !"python".equals(language) && !"ruby".equals(language))
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Only JavaScript, Python, and Ruby execution are supported.");
         if (code == null || code.isBlank()) throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Code must not be blank.");
         if (code.length() > MAX_SOURCE_CHARS) throw new ResponseStatusException(org.springframework.http.HttpStatus.PAYLOAD_TOO_LARGE, "Code exceeds the 20000 character limit.");
         String normalizedLanguage = "js".equals(language) ? "javascript" : language;
