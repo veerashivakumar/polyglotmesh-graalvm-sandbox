@@ -12,6 +12,7 @@ export interface BenchmarkSample {
   totalRequest: BenchmarkMetrics | null;
   guestExecution: BenchmarkMetrics | null;
   coldStartMs: number | null;
+  coldGuestExecutionMs: number | null;
 }
 
 export interface BenchmarkReport {

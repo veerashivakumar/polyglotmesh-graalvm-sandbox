@@ -121,14 +121,14 @@ public class BenchmarkService {
                                   String methodology) {}
 
     public record Samples(String status, String diagnostic, Metrics totalRequest,
-                          Metrics guestExecution, Double coldStartMs) {
+                          Metrics guestExecution, Double coldStartMs, Long coldGuestExecutionMs) {
         static Samples available(List<Double> total, List<Double> guest, double coldStart, Long coldGuest) {
             return new Samples("AVAILABLE", null, metrics(total),
                     guest.isEmpty() ? null : metrics(guest),
-                    coldStart);
+                    coldStart, coldGuest);
         }
         static Samples unavailable(String diagnostic) {
-            return new Samples("UNAVAILABLE", diagnostic, null, null, null);
+            return new Samples("UNAVAILABLE", diagnostic, null, null, null, null);
         }
     }
 

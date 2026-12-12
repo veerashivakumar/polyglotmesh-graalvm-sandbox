@@ -122,7 +122,7 @@ function HubLaunchTiles({ onNavigate }: { onNavigate: (key: WindowKey) => void }
 
 function BenchmarkResults({ benchmark }: { benchmark?: BenchmarkReport }) {
   if (!benchmark) return <p className="pm-honest-note">No benchmark result has been requested yet.</p>;
-  const renderSample = (title: string, sample: BenchmarkSample) => <article><small>{title}</small><b>{sample.status}</b>{sample.diagnostic && <p>{sample.diagnostic}</p>}<MetricLine label="Total median" value={sample.totalRequest?.medianMs}/><MetricLine label="Total p95" value={sample.totalRequest?.p95Ms}/><MetricLine label="Guest median" value={sample.guestExecution?.medianMs}/><MetricLine label="Cold start" value={sample.coldStartMs}/></article>;
+  const renderSample = (title: string, sample: BenchmarkSample) => <article><small>{title}</small><b>{sample.status}</b>{sample.diagnostic && <p>{sample.diagnostic}</p>}<MetricLine label="Total median" value={sample.totalRequest?.medianMs}/><MetricLine label="Total p95" value={sample.totalRequest?.p95Ms}/><MetricLine label="Guest median" value={sample.guestExecution?.medianMs}/><MetricLine label="Cold total" value={sample.coldStartMs}/><MetricLine label="Cold guest" value={sample.coldGuestExecutionMs}/></article>;
   return <>
     <p className="pm-honest-note">{benchmark.warmupIterations} warm-up iterations · {benchmark.measuredIterations} measured iterations · operation <code>{benchmark.operation}</code></p>
     <div className="pm-metric-grid">{renderSample('In-process GraalVM', benchmark.inProcess)}{renderSample('Docker worker', benchmark.dockerWorker)}{renderSample('Loopback HTTP baseline', benchmark.traditionalRest)}</div>

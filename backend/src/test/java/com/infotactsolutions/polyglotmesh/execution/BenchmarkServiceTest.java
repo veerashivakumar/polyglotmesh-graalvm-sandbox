@@ -22,6 +22,7 @@ class BenchmarkServiceTest {
         assertThat(report.measuredIterations()).isEqualTo(10);
         assertThat(report.operation()).isEqualTo("21 * 2");
         assertThat(report.dockerWorker().status()).isEqualTo("AVAILABLE");
+        assertThat(report.dockerWorker().coldGuestExecutionMs()).isEqualTo(1L);
         assertThat(report.inProcess().status()).isEqualTo("AVAILABLE");
         assertThat(report.traditionalRest().status()).isEqualTo("UNAVAILABLE");
     }
